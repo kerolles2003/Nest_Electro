@@ -5,8 +5,7 @@ import { useActionState, useState } from 'react';
 import { Banknote, Lock, MapPin, ShieldCheck, Wallet } from 'lucide-react';
 import { placeOrderAction } from '@/actions/api-shop.actions';
 import { emptyActionState } from '@/lib/api/action-state';
-import type { ManualPaymentInstructions } from '@/lib/api/endpoints';
-import type { Address, CheckoutQuote } from '@/lib/api/types';
+import type { Address, CheckoutQuote, ManualPaymentInstructions } from '@/lib/api/types';
 
 type PaymentChoice = 'COD' | 'WALLET' | 'INSTAPAY';
 

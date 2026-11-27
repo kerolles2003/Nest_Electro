@@ -351,6 +351,14 @@ export interface CheckoutQuote {
   generatedAt: string;
 }
 
+/** Manual payment availability + transfer instructions (D01/D03/D16). */
+export interface ManualPaymentInstructions {
+  availableMethods: ('COD' | 'WALLET' | 'INSTAPAY')[];
+  walletNumber: string | null;
+  instapayAddress: string | null;
+  whatsappNumber: string | null;
+}
+
 // --- orders -----------------------------------------------------------------
 
 export type OrderStatus =

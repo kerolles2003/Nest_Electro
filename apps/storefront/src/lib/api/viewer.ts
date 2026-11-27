@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { cache } from 'react';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { tryApi } from '@/lib/api/client';
@@ -18,8 +19,13 @@ import type { Viewer } from '@/lib/api/types';
  *
  * Never throws. The header renders on every page, including error pages, and an
  * unreachable API must degrade to "signed out" rather than take the site down.
+ *
+ * Wrapped in React `cache()`: the root layout calls this on every request,
+ * and the account layout calls it too — without the cache that would be a
+ * second `GET /auth/me` per account navigation for the same answer. The
+ * cache is per-request, so a later navigation re-resolves.
  */
-export async function readViewer(): Promise<Viewer | null> {
+export const readViewer = cache(async (): Promise<Viewer | null> => {
   if ((await readSession()) === null) return null;
 
   const result = await tryApi(() => api.currentUser());
@@ -57,7 +63,7 @@ export async function readViewer(): Promise<Viewer | null> {
     role: user.role,
     initials: initialsOf(user.fullName),
   };
-}
+});
 
 /**
  * Up to two letters, derived once on the server.

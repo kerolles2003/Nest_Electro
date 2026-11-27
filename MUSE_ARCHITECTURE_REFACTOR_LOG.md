@@ -383,7 +383,29 @@ lines; packages/ui 25 files / 1,756 lines. Next.js 16.2.4, React 19.2.4.
 - **Fix:** server page + client form island for `/contact`; server account
   layout + tiny client nav; make the home rails server components; move
   `ManualPaymentInstructions` into `lib/api/types.ts`.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE. (1) `/contact` is now a server page
+  (info column) + a `ContactForm` client island (draft, validation,
+  mailto) — see also F-SF-13 for the a11y wiring. (2) The account layout
+  is now a server component: it reads the viewer itself via `readViewer()`
+  and renders only the navigation as a client island (`AccountNav`,
+  mobile + desktop variants) — the active link is the one thing that
+  needs `usePathname`. `readViewer()` is wrapped in React `cache()` so
+  the layout's call is the same call the root layout already made, not
+  a second `GET /auth/me` per account navigation. (3) The home rails
+  `FeaturedProducts`, `NewArrivals` and `BrandsStrip` dropped
+  `'use client'` — they hold no state and render client `ProductCard`s
+  as children, which server components may do. `CategoryGrid` STAYS a
+  client component: its `CategoryImage` holds image-error state
+  (`useState`), which is real interactivity. (4)
+  `ManualPaymentInstructions` moved from `endpoints.ts` to
+  `lib/api/types.ts` (checkout section); `CheckoutForm` imports it from
+  there and `endpoints.ts` imports it from `./types` — the type-only
+  import from the server module is gone. Verified: `pnpm --filter
+  storefront type-check` exit 0; lint exit 0, 14 warnings (unchanged);
+  /contact 200, home 200, /account/orders 307 (redirect to login for an
+  anonymous visitor — correct, not a 500). The logged-in account render
+  was not driven in a browser here; the layout JSX moved verbatim and
+  the viewer call is the cached one the root layout already makes.
 
 ### F-SF-13 — Contact form is a mailto hand-off with weak a11y (P2)
 
@@ -394,7 +416,20 @@ lines; packages/ui 25 files / 1,756 lines. Next.js 16.2.4, React 19.2.4.
 - **Fix:** (pending — whether a contact backend exists is an owner question;
   the a11y fixes are safe regardless. Record the backend question in
   MUSE_DEFERRED_OWNER_DECISIONS.md if no endpoint exists.)
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE (a11y half). Every field now has an `id`
+  its label points at (`htmlFor`), an error gets its own `id` that the
+  input names via `aria-describedby`, `aria-invalid` marks the field, and
+  the "email app opened" notice has `role="status"` — a screen reader
+  announces the error with the field instead of leaving it as a coloured
+  paragraph below it. The form also carries `noValidate` now: the native
+  browser bubble used to pre-empt the custom validation on the email
+  field, so the wired errors would never have been reached there. The
+  mailto hand-off itself is unchanged. The backend question is already
+  recorded — deferred decision D-06 (public contact channel): a
+  monitored inbox, the WhatsApp number from D-02, or both; no new entry
+  needed. Verified: `pnpm --filter storefront type-check` exit 0; lint
+  exit 0, 14 warnings (unchanged); /contact 200 with `for="contact-name"`
+  + `id="contact-name"` in the HTML.
 
 ## Admin findings (auditor report `/tmp/fe-audit/admin.md`, 2026-11-27)
 

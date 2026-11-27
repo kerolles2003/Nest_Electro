@@ -1,5 +1,3 @@
-'use client';
-
 import { ProductCard } from '@/components/ProductCard';
 import { SectionHeading } from '@/components/home/SectionHeading';
 import type { ProductCardDTO } from '@nest/types';

@@ -13,6 +13,7 @@ import type {
   CheckoutQuote,
   Envelope,
   FacetedPagedEnvelope,
+  ManualPaymentInstructions,
   Order,
   OrderSummary,
   PagedEnvelope,
@@ -402,14 +403,6 @@ export function placeOrder(input: {
     body,
     headers: { 'Idempotency-Key': input.idempotencyKey },
   });
-}
-
-/** Manual payment availability + transfer instructions (D01/D03/D16). */
-export interface ManualPaymentInstructions {
-  availableMethods: ('COD' | 'WALLET' | 'INSTAPAY')[];
-  walletNumber: string | null;
-  instapayAddress: string | null;
-  whatsappNumber: string | null;
 }
 
 export function getPaymentMethods(): Promise<Envelope<ManualPaymentInstructions>> {
