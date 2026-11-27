@@ -60,7 +60,7 @@ export async function createCouponAction(formData: FormData) {
       changes: parsed.data,
     })
 
-    revalidatePath('/admin/coupons')
+    revalidatePath('/coupons')
     logger.info(`Coupon created: id=${data.id} code=${parsed.data.code} by=${admin.id}`)
     return { success: true, couponId: data.id }
   } catch (e) {
@@ -112,7 +112,7 @@ export async function updateCouponAction(formData: FormData) {
       changes: parsed.data,
     })
 
-    revalidatePath('/admin/coupons')
+    revalidatePath('/coupons')
     logger.info(`Coupon updated: id=${id} by=${admin.id}`)
     return { success: true }
   } catch (e) {
@@ -142,7 +142,7 @@ export async function toggleCouponActiveAction(id: string, isActive: boolean) {
       entityId: id,
     })
 
-    revalidatePath('/admin/coupons')
+    revalidatePath('/coupons')
     logger.info(`Coupon ${isActive ? 'activated' : 'deactivated'}: id=${id} by=${admin.id}`)
     return { success: true }
   } catch (e) {
@@ -172,7 +172,7 @@ export async function deleteCouponAction(id: string) {
       entityId: id,
     })
 
-    revalidatePath('/admin/coupons')
+    revalidatePath('/coupons')
     logger.info(`Coupon deleted: id=${id} by=${admin.id}`)
     return { success: true }
   } catch (e) {

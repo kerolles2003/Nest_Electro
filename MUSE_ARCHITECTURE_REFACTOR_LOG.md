@@ -283,7 +283,20 @@ P2 ×3, P3 ×1**.
 - **Fix:** change the six paths to `/coupons` / `/reviews`, delete the local
   `useState` row copies (render server props like `ProductTable` does), and
   delete the two `window.location.reload()` calls.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE. `coupon.actions.ts` 4×
+  `revalidatePath('/admin/coupons')` → `revalidatePath('/coupons')`;
+  `review.actions.ts` 2× `revalidatePath('/admin/reviews')` →
+  `revalidatePath('/reviews')` (verified: no `revalidatePath('/admin…')`
+  remains in `apps/admin/src`). `CouponsTable` and `ReviewsTable` no longer
+  keep a `useState` copy of the server rows (props renamed `initialCoupons`
+  → `coupons`, `initialReviews` → `reviews`, pages updated); all six
+  mutation handlers now call `router.refresh()` after success instead of
+  patching local state or `window.location.reload()`. Side benefit: the
+  `status as any` cast in `ReviewsTable` is gone with the local patch.
+  Verified: `pnpm --filter admin type-check` exit 0; grep confirms no
+  `initialCoupons`/`initialReviews`/`setCoupons`/`setReviews`/
+  `window.location.reload` remains in `apps/admin/src` (one comment mention
+  in `OrderDetail.tsx:176` only).
 
 ### F-AD-03 — No runtime validation of any API response; the whole console trusts `as T` casts (P1)
 

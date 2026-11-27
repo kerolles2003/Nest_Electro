@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 
 interface ReviewsTableProps {
-  initialReviews: (Review & { product?: { name_en: string; slug: string } | null })[];
+  reviews: (Review & { product?: { name_en: string; slug: string } | null })[];
   currentPage: number;
   totalPages: number;
   total: number;
@@ -58,18 +58,13 @@ function StarRating({ rating }: { rating: number }) {
   );
 }
 
-export function ReviewsTable({ initialReviews, currentPage, totalPages, total, stats }: ReviewsTableProps) {
+export function ReviewsTable({ reviews, currentPage, totalPages, total, stats }: ReviewsTableProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { addToast } = useToast();
   const [isPending, startTransition] = useTransition();
-  const [reviews, setReviews] = useState(initialReviews);
   const [searchInput, setSearchInput] = useState(searchParams.get('search') || '');
   const [loadingId, setLoadingId] = useState<string | null>(null);
-
-  useEffect(() => {
-    setReviews(initialReviews);
-  }, [initialReviews]);
 
   const search = searchParams.get('search') || '';
   const statusFilter = searchParams.get('status') || '';
@@ -128,7 +123,7 @@ export function ReviewsTable({ initialReviews, currentPage, totalPages, total, s
       const result = await updateReviewStatusAction(fd);
       if (result.success) {
         addToast(`Review ${status}`, 'success');
-        setReviews(prev => prev.map(r => r.id === reviewId ? { ...r, moderation_status: status as any } : r));
+        router.refresh();
       } else {
         addToast(result.error ?? 'Failed to update review', 'error');
       }
@@ -146,7 +141,7 @@ export function ReviewsTable({ initialReviews, currentPage, totalPages, total, s
       const result = await deleteReviewAction(reviewId);
       if (result.success) {
         addToast('Review deleted', 'success');
-        setReviews(prev => prev.filter(r => r.id !== reviewId));
+        router.refresh();
       } else {
         addToast(result.error ?? 'Failed to delete review', 'error');
       }

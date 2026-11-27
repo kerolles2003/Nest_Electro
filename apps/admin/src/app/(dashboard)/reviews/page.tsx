@@ -105,7 +105,7 @@ export default async function ReviewsPage(props: {
 
       {error ? <ErrorState title="Reviews could not be loaded" description="The legacy service did not respond. Try again in a moment." /> : <Suspense fallback={<ReviewsSkeleton />}>
         <ReviewsTable
-          initialReviews={reviews}
+          reviews={reviews}
           currentPage={page}
           totalPages={totalPages}
           total={total}

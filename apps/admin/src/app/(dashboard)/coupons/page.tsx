@@ -114,7 +114,7 @@ export default async function CouponsPage(props: {
 
       {error ? <ErrorState title="Coupons could not be loaded" description="The legacy service did not respond. Try again in a moment." /> : <Suspense fallback={<CouponsSkeleton />}>
         <CouponsTable
-          initialCoupons={coupons}
+          coupons={coupons}
           currentPage={page}
           totalPages={totalPages}
           total={total}

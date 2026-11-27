@@ -45,7 +45,7 @@ export async function updateReviewStatusAction(formData: FormData) {
       changes: { moderation_status: parsed.data.status },
     })
 
-    revalidatePath('/admin/reviews')
+    revalidatePath('/reviews')
     logger.info(`Review ${parsed.data.status}: id=${parsed.data.reviewId} by=${admin.id}`)
     return { success: true }
   } catch (e) {
@@ -75,7 +75,7 @@ export async function deleteReviewAction(reviewId: string) {
       entityId: reviewId,
     })
 
-    revalidatePath('/admin/reviews')
+    revalidatePath('/reviews')
     logger.info(`Review deleted: id=${reviewId} by=${admin.id}`)
     return { success: true }
   } catch (e) {

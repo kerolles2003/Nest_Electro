@@ -34,7 +34,7 @@ interface Coupon {
 }
 
 interface CouponsTableProps {
-  initialCoupons: Coupon[];
+  coupons: Coupon[];
   currentPage: number;
   totalPages: number;
   total: number;
@@ -94,22 +94,17 @@ const emptyForm: CouponFormData = {
   is_active: true,
 };
 
-export function CouponsTable({ initialCoupons, currentPage, totalPages, total, stats }: CouponsTableProps) {
+export function CouponsTable({ coupons, currentPage, totalPages, total, stats }: CouponsTableProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { addToast } = useToast();
   const [isPending, startTransition] = useTransition();
-  const [coupons, setCoupons] = useState(initialCoupons);
   const [searchInput, setSearchInput] = useState(searchParams.get('search') || '');
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<CouponFormData>({ ...emptyForm });
   const [loading, setLoading] = useState(false);
   const [actionId, setActionId] = useState<string | null>(null);
-
-  useEffect(() => {
-    setCoupons(initialCoupons);
-  }, [initialCoupons]);
 
   const search = searchParams.get('search') || '';
   const statusFilter = searchParams.get('status') || '';
@@ -178,7 +173,7 @@ export function CouponsTable({ initialCoupons, currentPage, totalPages, total, s
         addToast('Coupon created', 'success');
         setShowForm(false);
         setForm({ ...emptyForm });
-        window.location.reload();
+        router.refresh();
       } else {
         addToast(result.error ?? 'Failed to create coupon', 'error');
       }
@@ -208,7 +203,7 @@ export function CouponsTable({ initialCoupons, currentPage, totalPages, total, s
       if (result.success) {
         addToast('Coupon updated', 'success');
         setEditingId(null);
-        window.location.reload();
+        router.refresh();
       } else {
         addToast(result.error ?? 'Failed to update coupon', 'error');
       }
@@ -225,7 +220,7 @@ export function CouponsTable({ initialCoupons, currentPage, totalPages, total, s
       const result = await toggleCouponActiveAction(coupon.id, !coupon.is_active);
       if (result.success) {
         addToast(`Coupon ${coupon.is_active ? 'deactivated' : 'activated'}`, 'success');
-        setCoupons(prev => prev.map(c => c.id === coupon.id ? { ...c, is_active: !c.is_active } : c));
+        router.refresh();
       } else {
         addToast(result.error ?? 'Failed to update coupon', 'error');
       }
@@ -243,7 +238,7 @@ export function CouponsTable({ initialCoupons, currentPage, totalPages, total, s
       const result = await deleteCouponAction(id);
       if (result.success) {
         addToast('Coupon deleted', 'success');
-        setCoupons(prev => prev.filter(c => c.id !== id));
+        router.refresh();
       } else {
         addToast(result.error ?? 'Failed to delete coupon', 'error');
       }
