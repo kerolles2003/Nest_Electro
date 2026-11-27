@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@nest/ui';
 import { StatusBadge } from '@/components/ui/status-badge';
+import { AdminDialog } from '@/components/ui/admin-dialog';
 import {
   Package, CreditCard, Clock, MapPin, Phone, User, Printer, AlertCircle, Loader2, Route,
   StickyNote, Truck, CheckCircle2, RotateCcw, XCircle, Ban,
@@ -128,54 +129,54 @@ export default function OrderDetail({ order, viewerEmail }: OrderDetailProps) {
     setRunning(move.action);
     setRefusal(null);
 
-    let result: OrderActionResult;
+    try {
+      const result = await dispatch(move);
 
+      if (!result.ok) {
+        setRefusal(result.error ?? 'The action was refused.');
+        addToast(result.error ?? 'The action was refused.', 'error');
+        return;
+      }
+
+      addToast(`Order is now ${label(move.to).toLowerCase()}.`, 'success');
+      setNote('');
+      setReason('');
+      setCarrier('');
+      setTrackingNumber('');
+
+      // The server action revalidated both paths; this re-renders from them.
+      // Not `window.location.reload()`, which the old version used and which
+      // throws away the toast the operator was meant to read.
+      router.refresh();
+    } finally {
+      // A thrown action (network failure, expired session redirect) must not
+      // leave every button disabled until navigation.
+      setRunning(null);
+    }
+  }
+
+  async function dispatch(move: AdminOrderTransition): Promise<OrderActionResult> {
     switch (move.action) {
       case 'confirm':
-        result = await confirmOrderAction(order.id, note);
-        break;
+        return confirmOrderAction(order.id, note);
       case 'ship':
-        result = await shipOrderAction(order.id, { carrier, trackingNumber, note });
-        break;
+        return shipOrderAction(order.id, { carrier, trackingNumber, note });
       case 'deliver':
-        result = await deliverOrderAction(order.id, note);
-        break;
+        return deliverOrderAction(order.id, note);
       case 'delivery-failed':
-        result = await failDeliveryAction(order.id, reason);
-        break;
+        return failDeliveryAction(order.id, reason);
       case 'retry-shipment':
-        result = await retryShipmentAction(order.id, { carrier, trackingNumber, note });
-        break;
+        return retryShipmentAction(order.id, { carrier, trackingNumber, note });
       case 'return':
-        result = await returnOrderAction(order.id, reason);
-        break;
+        return returnOrderAction(order.id, reason);
       default:
         /*
          * An action the server advertised and this build does not implement.
          * Reported rather than ignored: silently doing nothing when a button is
          * pressed on a fulfilment console is the worst available outcome.
          */
-        result = { ok: false, error: `This console cannot perform "${move.action}" yet.` };
+        return { ok: false, error: `This console cannot perform "${move.action}" yet.` };
     }
-
-    setRunning(null);
-
-    if (!result.ok) {
-      setRefusal(result.error ?? 'The action was refused.');
-      addToast(result.error ?? 'The action was refused.', 'error');
-      return;
-    }
-
-    addToast(`Order is now ${label(move.to).toLowerCase()}.`, 'success');
-    setNote('');
-    setReason('');
-    setCarrier('');
-    setTrackingNumber('');
-
-    // The server action revalidated both paths; this re-renders from them.
-    // Not `window.location.reload()`, which the old version used and which
-    // throws away the toast the operator was meant to read.
-    router.refresh();
   }
 
   /** Whether a move has everything it needs to be attempted. */
@@ -652,6 +653,7 @@ function PaymentVerificationPanel({
   const [amount, setAmount] = useState((order.pricing.grandTotal.amount / 100).toFixed(2));
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState<'verify' | 'reject' | null>(null);
+  const [confirm, setConfirm] = useState<'verify' | 'reject' | null>(null);
   const payment = order.payment;
 
   // The panel is only rendered for PENDING_VERIFICATION orders, which by
@@ -659,14 +661,28 @@ function PaymentVerificationPanel({
   // and for defence in depth, not an expected path.
   if (payment === null) return null;
 
+  // The API is the authority on the amount, but the console must not let an
+  // operator submit a figure that cannot be the total: a cleared field used
+  // to submit 0, and a typo used to submit a wrong total that only the API
+  // would refuse. Approve stays disabled until the entered amount equals
+  // the order total to the piastre.
+  const totalMinor = order.pricing.grandTotal.amount;
+  const enteredMinor = Number.isFinite(Number(amount)) ? Math.round(Number(amount) * 100) : null;
+  const amountMatchesTotal = enteredMinor === totalMinor;
+
   async function decide(kind: 'verify' | 'reject'): Promise<void> {
     setBusy(kind);
-    const result =
-      kind === 'verify'
-        ? await verifyPaymentAction(order.id, Number(amount))
-        : await rejectPaymentAction(order.id, reason);
-    setBusy(null);
-    onDone(result);
+    try {
+      const result =
+        kind === 'verify'
+          ? await verifyPaymentAction(order.id, Number(amount))
+          : await rejectPaymentAction(order.id, reason);
+      onDone(result);
+    } finally {
+      // A thrown action (network failure, expired session) must not leave
+      // the buttons disabled until navigation.
+      setBusy(null);
+    }
   }
 
   return (
@@ -703,27 +719,51 @@ function PaymentVerificationPanel({
         </div>
       )}
 
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="block">
+      {/* The amount row is a form so Enter submits (with native validation)
+          and the approve is a submit button; the reject row is a separate
+          action and stays outside it, so Enter in the reason field cannot
+          approve a payment by accident. Both decisions go through the
+          confirm dialog below — approve/reject are irreversible and
+          customer-visible, and no other destructive action in this console
+          ships without one. */}
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (amountMatchesTotal) setConfirm('verify');
+        }}
+        className="flex flex-wrap items-end gap-3"
+      >
+        <label className="block" htmlFor="payment-amount">
           <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
             Amount actually received
           </span>
           <input
+            id="payment-amount"
+            type="number"
+            min="0"
+            step="0.01"
+            required
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
             inputMode="decimal"
+            aria-describedby="payment-amount-hint"
             className="w-40 rounded-lg border border-border bg-background px-3 py-2 text-sm"
           />
         </label>
         <button
-          type="button"
-          disabled={busy !== null || ownOrder === true}
-          onClick={() => void decide('verify')}
+          type="submit"
+          disabled={busy !== null || ownOrder === true || !amountMatchesTotal}
           className="rounded-lg bg-primary px-4 py-2 text-xs font-bold uppercase tracking-wider text-white disabled:opacity-50"
         >
           {busy === 'verify' ? 'Verifying…' : 'Approve — mark paid'}
         </button>
-      </div>
+        <p id="payment-amount-hint" className="w-full text-[11px] text-muted-foreground">
+          Must equal the order total ({order.pricing.grandTotal.formatted}).
+          {enteredMinor !== null && !amountMatchesTotal && (
+            <> The entered amount does not match — check the transfer again before approving.</>
+          )}
+        </p>
+      </form>
 
       <div className="flex flex-wrap items-end gap-3">
         <label className="block grow">
@@ -741,12 +781,67 @@ function PaymentVerificationPanel({
         <button
           type="button"
           disabled={busy !== null || ownOrder === true || reason.trim().length < 3}
-          onClick={() => void decide('reject')}
+          onClick={() => setConfirm('reject')}
           className="rounded-lg border border-destructive px-4 py-2 text-xs font-bold uppercase tracking-wider text-destructive disabled:opacity-50"
         >
           {busy === 'reject' ? 'Rejecting…' : 'Reject transfer'}
         </button>
       </div>
+
+      {confirm !== null && (
+        <AdminDialog
+          title={confirm === 'verify' ? 'Approve this transfer?' : 'Reject this transfer?'}
+          onClose={() => setConfirm(null)}
+        >
+          <div className="w-full max-w-md rounded-xl border border-border bg-card shadow-elevated">
+            <div className="space-y-2 px-5 py-4 text-sm text-foreground">
+              {confirm === 'verify' ? (
+                <>
+                  <p>
+                    Mark this order <strong>paid</strong> for a received transfer of{' '}
+                    <strong>{order.pricing.grandTotal.formatted}</strong>?
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    This is the irreversible financial decision: the order enters fulfilment as
+                    paid. The API still re-checks the amount against the order total.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p>Reject this transfer? The customer will see the reason:</p>
+                  <p className="text-xs italic text-muted-foreground">
+                    &ldquo;{reason.trim()}&rdquo;
+                  </p>
+                </>
+              )}
+            </div>
+            <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3">
+              <button
+                type="button"
+                onClick={() => setConfirm(null)}
+                className="rounded-lg px-3 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const kind = confirm;
+                  setConfirm(null);
+                  void decide(kind);
+                }}
+                className={
+                  confirm === 'verify'
+                    ? 'rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-primary/90'
+                    : 'rounded-lg bg-destructive px-4 py-2 text-xs font-bold text-destructive-foreground transition-colors hover:bg-destructive/90'
+                }
+              >
+                {confirm === 'verify' ? 'Approve — mark paid' : 'Reject transfer'}
+              </button>
+            </div>
+          </div>
+        </AdminDialog>
+      )}
     </div>
   );
 }

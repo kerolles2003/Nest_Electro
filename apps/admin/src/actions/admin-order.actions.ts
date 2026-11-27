@@ -187,7 +187,7 @@ export async function verifyPaymentAction(
   orderId: string,
   confirmedAmountMajor: number,
 ): Promise<OrderActionResult> {
-  if (!Number.isFinite(confirmedAmountMajor) || confirmedAmountMajor < 0) {
+  if (!Number.isFinite(confirmedAmountMajor) || confirmedAmountMajor <= 0) {
     return { ok: false, error: 'Enter the amount you actually received.' };
   }
 

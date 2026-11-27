@@ -366,7 +366,22 @@ P2 ×3, P3 ×1**.
   required`, client-side "must equal order total" check, an `AdminDialog`
   confirm showing amount + order total, `try/finally` around the busy flags,
   and reject `amount <= 0` in the action.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE. In
+  `apps/admin/src/components/orders/OrderDetail.tsx`: the amount row is now
+  a `<form>` (Enter submits, native validation applies) with `type="number"
+  min="0" step="0.01" required` and `aria-describedby` to the expected-total
+  hint; Approve stays disabled until the entered amount equals the order
+  total to the piastre (a cleared field can no longer submit 0); both
+  Approve and Reject now open an `AdminDialog` confirm (amount + total for
+  approve, customer-visible reason for reject) before any action runs; the
+  reject row stays outside the form so Enter in the reason field cannot
+  approve by accident; `decide()` and `perform()` (extracted `dispatch()`
+  helper) clear `busy`/`running` in `finally`, so a thrown action no longer
+  leaves the buttons disabled. In `admin-order.actions.ts`,
+  `verifyPaymentAction` now rejects `amount <= 0`. Verified: `pnpm --filter
+  admin type-check` exit 0; `pnpm --filter admin lint` exit 0, 29 warnings
+  (baseline 32 — no new warnings in touched files; the rest are the
+  pre-existing `any`s tracked under F-SH-10).
 
 ### F-AD-05 — `readIdentity()` called 2–3× per navigation with no dedup; identity + data fetch sequentially (P1)
 
