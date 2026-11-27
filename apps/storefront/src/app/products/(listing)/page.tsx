@@ -51,6 +51,16 @@ const FEATURED_SORT = 'featured'
 
 const API_SORTS = new Set(['relevance', 'newest', 'price_asc', 'price_desc', 'rating', 'name_asc'])
 
+/**
+ * A real type guard, not the `as ProductQuery['sort']` cast this replaced.
+ * `Set.has` does not narrow, so the old cast let `undefined` through into
+ * a property `exactOptionalPropertyTypes` refuses — the sort fell back to
+ * `'newest'` at runtime while the type claimed it was a valid sort.
+ */
+function isApiSort(value: string | undefined): value is NonNullable<ProductQuery['sort']> {
+  return value !== undefined && API_SORTS.has(value)
+}
+
 function buildUrl(
   base: Record<string, string | number | boolean | null | undefined>,
   overrides: Record<string, string | number | null | undefined>
@@ -113,9 +123,7 @@ export default async function ProductsPage(
     ...(wantsFeatured ? { featured: true } : {}),
     // An unrecognised `?sort=` in the URL would be a 400 UNSUPPORTED_SORT, and
     // a hand-edited address bar should not produce an error page.
-    sort: (API_SORTS.has(parsedParams.sort)
-      ? parsedParams.sort
-      : 'newest') as ProductQuery['sort'],
+    sort: isApiSort(parsedParams.sort) ? parsedParams.sort : 'newest',
   }
 
   const [categoryList, brandList, result] = await Promise.all([

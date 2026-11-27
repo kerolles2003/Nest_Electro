@@ -2,7 +2,7 @@ import Link from "next/link";
 
 interface CategoryPillsProps {
   categories: string[];
-  activeCategory?: string;
+  activeCategory?: string | undefined;
   currentParams: Record<string, string | null | undefined>;
 }
 

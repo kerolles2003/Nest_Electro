@@ -18,7 +18,11 @@ import {
 
 function SidebarContent({
   identity,
-  onNavigate,
+  // A no-op default: `next/link`'s `onClick` does not accept `undefined`
+  // under `exactOptionalPropertyTypes`, and a no-op handler behaves
+  // exactly like no handler. The caller that passes nothing is the
+  // desktop sidebar, which has nowhere to navigate to.
+  onNavigate = () => {},
 }: {
   identity: AdminIdentity | null;
   onNavigate?: () => void;

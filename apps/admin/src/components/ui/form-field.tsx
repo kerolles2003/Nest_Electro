@@ -18,7 +18,7 @@ export function FormField({
 }: {
   label: string;
   required?: boolean;
-  error?: string;
+  error?: string | undefined;
   children: ReactNode;
 }) {
   const id = useId();

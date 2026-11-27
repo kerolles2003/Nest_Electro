@@ -89,7 +89,11 @@ async function send(
     response = await fetch(`${baseUrl()}${path}`, {
       method: options.method ?? 'GET',
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      // `body` is spread conditionally: `RequestInit.body` is
+      // `BodyInit | null`, and under `exactOptionalPropertyTypes` an
+      // explicit `body: undefined` does not satisfy it. Omitting the key
+      // is the same request as passing `undefined`.
+      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
       /*
        * ONE of the two, never both.
        *

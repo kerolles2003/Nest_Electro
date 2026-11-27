@@ -38,7 +38,7 @@ export function AuthField({
   required?: boolean;
   defaultValue?: string;
   placeholder?: string;
-  error?: string;
+  error?: string | undefined;
   /** An extra control on the label row — the "Forgot?" link, for instance. */
   hint?: ReactNode;
 }) {

@@ -761,7 +761,47 @@ P3 ×3 = 14 findings**.
   to both app tsconfigs, and add minimal tsconfigs + `type-check` scripts to
   `packages/types` and `packages/config`. Count the errors the stricter
   settings surface first; fix them if few, otherwise document the migration.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE — both apps now extend the base and all
+  51 errors the stricter flags surfaced were fixed, none suppressed.
+  Counted first: storefront 33, admin 18. The two app tsconfigs gained
+  `"extends": "../../tsconfig.base.json"` plus explicit
+  `noUncheckedIndexedAccess` / `exactOptionalPropertyTypes` and overrides
+  for the base's package settings (`declaration`/`sourceMap`/
+  `declarationMap: false`; the apps keep their own Next `target`/`lib`/
+  `module`/`moduleResolution`). Fixes, by pattern:
+  - `exactOptionalPropertyTypes` (TS2375, ~30): optional props that
+    callers already pass `| undefined` to were widened honestly —
+    `AuthField.error`, `Field.error` + `GovernorateField.error`,
+    `AddressBook`/`AddressCard`/`AddressForm` `redirectTo` (and
+    `isFirstAddress`/`onCancel`), `LoginForm.redirectTo`,
+    `CategoryPills.activeCategory`, admin `FormField.error`,
+    `ProductFormInput.expectedUpdatedAt`, `OrderDetail.viewerEmail`,
+    shared `BlogFilters` (all three) and `BlogPost.author`.
+  - `RequestInit.body` (TS2769, both clients): `body: undefined` is
+    rejected by the exact-optional `RequestInit` — now spread
+    conditionally (`...(body === undefined ? {} : { body: … })`), same
+    request either way.
+  - `noUncheckedIndexedAccess` (TS2322/TS2532/TS18048): the e2e cart
+    spec now guards that two purchasable products exist before
+    assigning them; `AdminHeader` tests `segments[0]` itself instead
+    of `segments.length` (same condition); `OrdersTable` treats an
+    absent count (`undefined`) like `null` — an em dash, not 0.
+  - Real narrowing instead of a cast: the listing page's sort had an
+    `as ProductQuery['sort']` that let `undefined` through (a hand-edited
+    `?sort=` fell back to `'newest'` at runtime while the type claimed a
+    valid sort) — replaced by an `isApiSort` type guard.
+  - Conditional spreads in the legacy Supabase layer (surfaced because
+    the storefront's program includes it): `storage.provider.ts`
+    `contentType`, `order.service.ts` `variant_id`/`coupon_id`/`notes`
+    — absent keys instead of explicit `undefined`/`null`.
+  - `CategoryGrid` passes `priority={priority ?? false}` (the default
+    is false, so the render is unchanged).
+  - `Sidebar.onNavigate` defaults to a no-op (next/link's `onClick`
+    does not accept `undefined`; a no-op behaves like no handler).
+  Verified: `pnpm --filter storefront type-check` exit 0,
+  `pnpm --filter admin type-check` exit 0, `@nest/types` exit 0,
+  `@nest/ui` exit 0, `@nest/config` exit 0; storefront lint 14 warnings
+  and admin lint 29 warnings (both unchanged, 0 errors).
 
 ### F-SH-08 — Theme tokens defined twice (850 + 1,234 lines of `globals.css`), preset dead, values drifted (P2)
 

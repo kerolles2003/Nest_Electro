@@ -17,7 +17,10 @@ export class OrderService {
       user_id: userId,
       items: cart.items.map(item => ({
         product_id: item.productId,
-        variant_id: item.variantId ?? undefined,
+        // Omitted when there is no variant, not sent as `undefined`/`null`:
+        // the repository's create input is exact-optional, and a key with
+        // an `undefined` value is not the same as an absent key there.
+        ...(item.variantId == null ? {} : { variant_id: item.variantId }),
         name: item.name ?? '',
         sku: item.sku ?? '',
         price: item.price ?? 0,
@@ -27,10 +30,13 @@ export class OrderService {
       discount,
       shipping_fee,
       total,
-      coupon_id: couponId,
+      // Spread conditionally, like `variant_id` above: the repository's
+      // create input is exact-optional, and an explicit `undefined` for an
+      // absent coupon / absent notes does not satisfy it.
+      ...(couponId === undefined ? {} : { coupon_id: couponId }),
       shipping_address: shippingAddress,
       payment_method: 'cod',
-      notes,
+      ...(notes === undefined ? {} : { notes }),
     });
   }
 

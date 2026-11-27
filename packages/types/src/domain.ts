@@ -264,13 +264,13 @@ export interface BlogPost {
   deleted_at: string | null;
   updated_at: string | null;
   // Joined
-  author?: Pick<Profile, 'full_name' | 'avatar_url'>;
+  author?: Pick<Profile, 'full_name' | 'avatar_url'> | undefined;
 }
 
 export interface BlogFilters {
-  category?: string;
-  tag?: string;
-  search?: string;
+  category?: string | undefined;
+  tag?: string | undefined;
+  search?: string | undefined;
 }
 
 // ---- Search Domain ----

@@ -31,7 +31,7 @@ import { AuthError, AuthField, AuthSubmit } from '@/components/auth/AuthField';
  * PKCE-only and orphaned — it could not have completed a sign-in if anyone had
  * pressed it. An API OAuth flow is recorded as post-launch work.
  */
-export function LoginForm({ redirectTo }: { redirectTo?: string }) {
+export function LoginForm({ redirectTo }: { redirectTo?: string | undefined }) {
   const [state, formAction, pending] = useActionState(loginAction, emptyAuthState);
 
   return (

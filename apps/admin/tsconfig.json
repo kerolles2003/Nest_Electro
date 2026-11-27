@@ -26,7 +26,12 @@
       "@/*": [
         "./src/*"
       ]
-    }
+    },
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "declaration": false,
+    "sourceMap": false,
+    "declarationMap": false
   },
   "include": [
     "next-env.d.ts",
@@ -42,5 +47,6 @@
   ],
   "exclude": [
     "node_modules"
-  ]
+  ],
+  "extends": "../../tsconfig.base.json"
 }

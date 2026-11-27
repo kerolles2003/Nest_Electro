@@ -92,7 +92,7 @@ function CategoryImage({ src, alt, fallbackIcon, priority }: { src: string, alt:
         fill
         className="object-contain"
         sizes="120px"
-        priority={priority}
+        priority={priority ?? false}
         onError={() => setError(true)}
       />
     </div>

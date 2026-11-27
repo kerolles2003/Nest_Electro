@@ -250,7 +250,18 @@ let second: Purchasable;
 let account: Account;
 
 test.beforeAll(async ({ request }) => {
-  [first, second] = await purchasables(request);
+  const purchasableItems = await purchasables(request);
+  // Destructuring an array gives `| undefined` elements under
+  // `noUncheckedIndexedAccess`; the suite needs two real products, so a
+  // short catalogue fails loudly here instead of later with a confusing
+  // `undefined` dereference.
+  if (purchasableItems.length < 2 || purchasableItems[0] === undefined || purchasableItems[1] === undefined) {
+    throw new Error('expected at least two purchasable products');
+  }
+  // Assigned from the narrowed indexed accesses, not destructured: a
+  // destructure would give `| undefined` elements again.
+  first = purchasableItems[0];
+  second = purchasableItems[1];
   account = await createAccount(request, 'guest-cart');
 });
 

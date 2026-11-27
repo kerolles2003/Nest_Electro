@@ -66,7 +66,7 @@ interface OrderDetailProps {
    * order and cannot decide its payment. Advisory only — the API enforces
    * the rule regardless of what this component renders.
    */
-  viewerEmail?: string;
+  viewerEmail?: string | undefined;
 }
 
 /** The three lifecycle actions that need something typed before they can run. */

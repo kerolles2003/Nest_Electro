@@ -33,7 +33,7 @@ export function AddressBook({
   redirectTo,
 }: {
   addresses: Address[];
-  redirectTo?: string;
+  redirectTo?: string | undefined;
 }) {
   const [showForm, setShowForm] = useState(addresses.length === 0);
   const isCheckoutFlow = redirectTo === '/checkout';
@@ -147,7 +147,7 @@ function AddressCard({
   redirectTo,
 }: {
   address: Address;
-  redirectTo?: string;
+  redirectTo?: string | undefined;
 }) {
   const [defaultState, makeDefault, settingDefault] = useActionState(
     setDefaultAddressAction,
@@ -252,9 +252,9 @@ function AddressForm({
   isFirstAddress,
   onCancel,
 }: {
-  redirectTo?: string;
-  isFirstAddress?: boolean;
-  onCancel?: () => void;
+  redirectTo?: string | undefined;
+  isFirstAddress?: boolean | undefined;
+  onCancel?: (() => void) | undefined;
 }) {
   const [state, formAction, pending] = useActionState(createAddressAction, emptyActionState);
 
@@ -400,7 +400,7 @@ function AddressForm({
  *
  * This is a convenience, not the guarantee — the server still validates.
  */
-function GovernorateField({ error }: { error?: string }) {
+function GovernorateField({ error }: { error?: string | undefined }) {
   return (
     <div className="space-y-1.5">
       <label
@@ -454,7 +454,7 @@ function Field({
   placeholder?: string;
   required?: boolean;
   icon: React.ComponentType<{ size?: number; className?: string }>;
-  error?: string;
+  error?: string | undefined;
 }) {
   return (
     <div className="space-y-1.5">

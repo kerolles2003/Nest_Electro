@@ -115,8 +115,10 @@ export interface ProductFormInput {
    * Optimistic-locking token (A06): the `updatedAt` of the product as the
    * form loaded it. Sent on update only; the API refuses with
    * CONCURRENT_MODIFICATION when the product moved in the meantime.
+   * `| undefined` is explicit: a new product has no `updatedAt` yet, and
+   * `initialInput` passes the possibly-absent value straight through.
    */
-  expectedUpdatedAt?: string;
+  expectedUpdatedAt?: string | undefined;
 }
 
 function toWriteBody(input: ProductFormInput, basePrice: number): Omit<CreateProductBody, 'sku'> {
