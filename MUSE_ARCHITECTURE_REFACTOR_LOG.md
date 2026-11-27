@@ -146,7 +146,29 @@ lines; packages/ui 25 files / 1,756 lines. Next.js 16.2.4, React 19.2.4.
   effect after hydration, so the badge/drawer always paint empty then fill.
 - **Fix:** server-render the initial cart in the layout (pass `cart` as a
   prop alongside `viewer`) and let `CartProvider` hydrate from it.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE. The root layout now calls
+  `readCartView([])` — the same server action the client calls, with no
+  guest lines — alongside `readViewer()` and `categoryTree()` in the one
+  `Promise.all`, and passes `initialCartView.cart` through `SiteProviders`
+  into `CartProvider`, which initialises its state from it (and starts
+  `busy=false` when a cart arrived). For a signed-in customer that is the
+  account cart, so the badge, the drawer and `/cart` paint with real
+  numbers; for a visitor it is the empty cart (no API call) and the
+  client effect still re-prices the guest lines after hydration exactly
+  as before. The post-hydration re-read is kept deliberately — prices
+  move, and the server cart is a first paint, not a promise. `/cart`
+  renders the real cart on first paint now (verified live: `/cart` 200,
+  "Your cart is empty" from the server cart rather than "Loading your
+  cart…"). The wishlist half has no server fix — there is no wishlist
+  endpoint until Phase 8 — so it got the same hydration gate the guest
+  cart already uses: the page shows "Loading your wishlist…" until the
+  persisted store has hydrated, instead of flashing "0 items saved" and
+  the empty state over a real list (verified live: `/wishlist` 200).
+  Verified: `pnpm --filter storefront type-check` exit 0; lint exit 0,
+  15 warnings (was 14 — the +1 is the `set-state-in-effect` warning on
+  the wishlist hydration gate, the same pattern `CartProvider` already
+  carries for the identical reason: the effect version is required for
+  SSR safety, a lazy initializer would hydrate-mismatch).
 
 ### F-SF-06 — No runtime validation of API responses; envelope cast with `as T` (P1)
 

@@ -11,6 +11,7 @@ import { SiteProviders } from "@/components/providers/SiteProviders";
 import { GuestCartMerge } from "@/components/cart/GuestCartMerge";
 import { readViewer } from "@/lib/api/viewer";
 import { categoryTree } from "@/lib/api/category-tree";
+import { readCartView } from "@/actions/cart-view.actions";
 import "./globals.css";
 
 const albertSans = Albert_Sans({
@@ -45,13 +46,28 @@ export const metadata: Metadata = {
  * two sequential API round-trips before first paint on every route. The
  * tree is handed to the Navbar as a prop; the Navbar itself is a pure
  * function of it.
+ *
+ * The initial cart rides along for the same reason. The header badge, the
+ * drawer and `/cart` all read `useCart()`, and until now its first value
+ * came from a client-side read after hydration — so every first paint showed
+ * an empty basket that then filled in. `readCartView([])` is the same
+ * server action the client calls, with no guest lines: the server cannot see
+ * the browser's basket, so for a visitor it returns the empty cart (no API
+ * call) and the client re-prices the guest lines after hydration exactly as
+ * before; for a signed-in customer it returns the account cart, so the
+ * badge and `/cart` paint with real numbers. A failed read returns `null`
+ * and the client effect re-reads, as it always did.
  */
 export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [viewer, categories] = await Promise.all([readViewer(), categoryTree()]);
+  const [viewer, categories, initialCartView] = await Promise.all([
+    readViewer(),
+    categoryTree(),
+    readCartView([]),
+  ]);
   // The CSP nonce for the blocking theme script below (same pattern as the
   // JSON-LD scripts on the product/blog pages).
   const nonce = (await headers()).get('x-nonce') ?? undefined;
@@ -83,7 +99,7 @@ export default async function RootLayout({
         />
         <ToastProvider>
           <NuqsAdapter>
-            <SiteProviders viewer={viewer}>
+            <SiteProviders viewer={viewer} initialCart={initialCartView.cart}>
               <Navbar categories={categories} />
               <main className="pb-16 md:pb-0">{children}</main>
               <Footer />
