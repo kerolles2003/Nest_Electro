@@ -3,6 +3,8 @@
 import { FormField as Field } from '@/components/ui/form-field';
 
 import { AdminDialog } from '@/components/ui/admin-dialog';
+import { Chip, Stat, fieldClass } from '@/components/ui/admin';
+import { slugify } from '@/lib/slugify';
 
 
 import { useState, useTransition } from 'react';
@@ -78,14 +80,6 @@ function toInput(category: AdminCategory): CategoryInput {
   };
 }
 
-function slugify(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, '')
-    .replace(/[\s_]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
-}
 
 /** The maximum depth the API allows. Stated so a disabled parent option is explicable. */
 const MAX_DEPTH = 3;
@@ -276,28 +270,7 @@ export function CategoriesManager({ categories }: CategoriesManagerProps) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <span className="rounded-lg border border-border bg-card px-2.5 py-1">
-      <span className="font-bold text-foreground tabular-nums">{value}</span>{' '}
-      <span className="text-muted-foreground">{label}</span>
-    </span>
-  );
-}
 
-function Chip({ tone, children }: { tone: 'success' | 'muted' | 'destructive'; children: React.ReactNode }) {
-  const styles = {
-    success: 'border-success/20 bg-success/10 text-success',
-    muted: 'border-border bg-muted text-muted-foreground',
-    destructive: 'border-destructive/20 bg-destructive/10 text-destructive',
-  };
-
-  return (
-    <span className={`rounded-full border px-1.5 py-[1px] text-[10px] font-bold ${styles[tone]}`}>
-      {children}
-    </span>
-  );
-}
 
 function CategoryDialog({
   categories,
@@ -575,9 +548,4 @@ function ConfirmDeleteCategory({
   );
 }
 
-const fieldBase =
-  'h-9 w-full rounded-lg border bg-background px-3 text-sm outline-none transition-all focus:ring-2 focus:ring-primary/10';
 
-function fieldClass(error: string | undefined): string {
-  return `${fieldBase} ${error === undefined ? 'border-border' : 'border-destructive'}`;
-}

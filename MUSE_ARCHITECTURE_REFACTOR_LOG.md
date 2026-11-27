@@ -647,6 +647,32 @@ P2 ×3, P3 ×1**.
   warnings (unchanged). Still open: the generic `TaxonomyManager`,
   `CouponForm` extraction, and the `ProductForm` section split — see
   the assessment below.
+- **Remainder, DONE this session (taxonomy + coupon form):**
+  - A generic `TaxonomyManager<T>` was REJECTED after a real diff: the
+    managers share a skeleton but differ in the domain logic that makes
+    each file worth reading — categories have tree/parent/depth/sort
+    rules and a refuse-to-delete semantic; brands have a website field,
+    a logo-absence rule and an un-brand-on-delete semantic, with
+    load-bearing doc comments explaining WHY each rule exists. What WAS
+    shared, byte-identical in both (three of them in `ProductForm` too):
+    `slugify` (now `src/lib/slugify.ts`), `Stat`, `Chip` and
+    `fieldClass`+`fieldBase` (now in `components/ui/admin.tsx` — `Stat`
+    differed only in class order, no visual difference). Both managers
+    import them; 36 lines deleted from each.
+  - `CouponForm.tsx` extracted from `CouponsTable` (560 → 423 lines):
+    the form owns its draft state; the table keeps the list, filters,
+    row actions and the create/update handlers, which now take the form
+    object as a parameter. The form is keyed by the edited coupon
+    (`key={initial.id ?? 'new'}`) so opening a different coupon remounts
+    it with fresh state. Verified: admin type-check exit 0; lint exit 0,
+    29 warnings (unchanged — one new unused-`X` warning from the move
+    was removed with the import).
+  - NOT done: splitting `ProductForm` itself into section files. Its
+    sections share one state object and one `set` helper; extracting
+    them would prop-drill the whole form state down (the thing the
+    F-AD-06 memoization just fixed) — the honest next step is
+    per-section state, which changes validation/submit flow and is a
+    migration path, not a safe extraction.
 
 ### F-AD-09 — Product/category/brand/inventory actions have no local validation; one coercion can create a free product (P2)
 

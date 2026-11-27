@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useDebouncedQueryParam } from '@/hooks/use-debounced-query-param';
 import { Pagination } from '@nest/ui';
 import { StatusBadge } from '@/components/ui/status-badge';
+import { CouponForm, emptyForm, type CouponFormData } from './CouponForm';
 import { useToast } from '@nest/ui';
 import {
   createCouponAction,
@@ -16,7 +17,7 @@ import {
   deleteCouponAction,
 } from '@/actions/coupon.actions';
 import {
-  Search, X, Ticket, Plus, Percent, Tag, CheckCircle2, XCircle, Trash2, Loader2,
+  Search, Ticket, Plus, Percent, Tag, CheckCircle2, XCircle, Trash2, Loader2,
   Filter, ChevronDown, Calendar, ShoppingCart, Hash, Pencil
 } from 'lucide-react';
 
@@ -70,31 +71,6 @@ function formatDate(dateString: string | null) {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-interface CouponFormData {
-  id?: string;
-  code: string;
-  type: 'percentage' | 'fixed';
-  value: string;
-  min_order: string;
-  max_discount: string;
-  usage_limit: string;
-  starts_at: string;
-  expires_at: string;
-  is_active: boolean;
-}
-
-const emptyForm: CouponFormData = {
-  code: '',
-  type: 'percentage',
-  value: '',
-  min_order: '',
-  max_discount: '',
-  usage_limit: '',
-  starts_at: '',
-  expires_at: '',
-  is_active: true,
-};
-
 export function CouponsTable({ coupons, currentPage, totalPages, total, stats }: CouponsTableProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -106,9 +82,8 @@ export function CouponsTable({ coupons, currentPage, totalPages, total, stats }:
     value: search,
     updateQueryParam,
   } = useDebouncedQueryParam({ basePath: '/coupons', startTransition });
-  const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState<CouponFormData>({ ...emptyForm });
+  const [formInitial, setFormInitial] = useState<CouponFormData | null>(null);
   const [loading, setLoading] = useState(false);
   const [actionId, setActionId] = useState<string | null>(null);
 
@@ -129,7 +104,7 @@ export function CouponsTable({ coupons, currentPage, totalPages, total, stats }:
     });
   };
 
-  const handleCreate = async () => {
+  const handleCreate = async (form: CouponFormData) => {
     setLoading(true);
     try {
       const fd = new FormData();
@@ -146,8 +121,7 @@ export function CouponsTable({ coupons, currentPage, totalPages, total, stats }:
       const result = await createCouponAction(fd);
       if (result.ok) {
         addToast('Coupon created', 'success');
-        setShowForm(false);
-        setForm({ ...emptyForm });
+        setFormInitial(null);
         router.refresh();
       } else {
         addToast(result.error ?? 'Failed to create coupon', 'error');
@@ -159,7 +133,7 @@ export function CouponsTable({ coupons, currentPage, totalPages, total, stats }:
     }
   };
 
-  const handleUpdate = async (id: string) => {
+  const handleUpdate = async (id: string, form: CouponFormData) => {
     setLoading(true);
     try {
       const fd = new FormData();
@@ -178,6 +152,7 @@ export function CouponsTable({ coupons, currentPage, totalPages, total, stats }:
       if (result.ok) {
         addToast('Coupon updated', 'success');
         setEditingId(null);
+        setFormInitial(null);
         router.refresh();
       } else {
         addToast(result.error ?? 'Failed to update coupon', 'error');
@@ -225,7 +200,7 @@ export function CouponsTable({ coupons, currentPage, totalPages, total, stats }:
   };
 
   const startEdit = (coupon: Coupon) => {
-    setForm({
+    setFormInitial({
       id: coupon.id,
       code: coupon.code,
       type: coupon.type as 'percentage' | 'fixed',
@@ -238,7 +213,6 @@ export function CouponsTable({ coupons, currentPage, totalPages, total, stats }:
       is_active: coupon.is_active ?? true,
     });
     setEditingId(coupon.id);
-    setShowForm(false);
   };
 
   const filterChips: { key: string; label: string }[] = [];
@@ -295,7 +269,7 @@ export function CouponsTable({ coupons, currentPage, totalPages, total, stats }:
           />
         </div>
         <button
-          onClick={() => { setShowForm(true); setEditingId(null); setForm({ ...emptyForm }); }}
+          onClick={() => { setFormInitial({ ...emptyForm }); setEditingId(null); }}
           className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm hover:bg-primary/90 transition-all shrink-0"
         >
           <Plus className="h-4 w-4" />
@@ -304,132 +278,21 @@ export function CouponsTable({ coupons, currentPage, totalPages, total, stats }:
       </div>
 
       {/* Form */}
-      {(showForm || editingId) && (
-        <div className="rounded-xl border border-border bg-card shadow-sm p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-border pb-3">
-            <h3 className="text-xs font-bold text-foreground uppercase tracking-wider">
-              {editingId ? 'Edit Coupon' : 'New Coupon'}
-            </h3>
-            <button onClick={() => { setShowForm(false); setEditingId(null); }} className="p-1.5 rounded-md hover:bg-muted transition-colors">
-              <X className="w-4 h-4 text-muted-foreground" />
-            </button>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div>
-              <label htmlFor="coupons-code-" className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">Code *</label>
-              <input id="coupons-code-"
-                value={form.code}
-                onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
-                className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm font-mono focus:ring-2 focus:ring-primary/10 outline-none"
-                placeholder="SUMMER25"
-              />
-            </div>
-            <div>
-              <label htmlFor="coupons-type-" className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">Type *</label>
-              <select id="coupons-type-"
-                value={form.type}
-                onChange={(e) => setForm({ ...form, type: e.target.value as 'percentage' | 'fixed' })}
-                className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm focus:ring-2 focus:ring-primary/10 outline-none"
-              >
-                <option value="percentage">Percentage (%)</option>
-                <option value="fixed">Fixed Amount (EGP)</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="coupons-value-" className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">Value *</label>
-              <input id="coupons-value-"
-                type="number"
-                min={0}
-                step={form.type === 'percentage' ? 1 : 0.01}
-                value={form.value}
-                onChange={(e) => setForm({ ...form, value: e.target.value })}
-                className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm focus:ring-2 focus:ring-primary/10 outline-none"
-                placeholder={form.type === 'percentage' ? '25' : '100'}
-              />
-            </div>
-            <div>
-              <label htmlFor="coupons-usage-limit" className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">Usage Limit</label>
-              <input id="coupons-usage-limit"
-                type="number"
-                min={0}
-                value={form.usage_limit}
-                onChange={(e) => setForm({ ...form, usage_limit: e.target.value })}
-                className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm focus:ring-2 focus:ring-primary/10 outline-none"
-                placeholder="Unlimited"
-              />
-            </div>
-            <div>
-              <label htmlFor="coupons-min-order" className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">Min Order</label>
-              <input id="coupons-min-order"
-                type="number"
-                min={0}
-                step={0.01}
-                value={form.min_order}
-                onChange={(e) => setForm({ ...form, min_order: e.target.value })}
-                className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm focus:ring-2 focus:ring-primary/10 outline-none"
-                placeholder="0"
-              />
-            </div>
-            <div>
-              <label htmlFor="coupons-max-discount" className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">Max Discount</label>
-              <input id="coupons-max-discount"
-                type="number"
-                min={0}
-                step={0.01}
-                value={form.max_discount}
-                onChange={(e) => setForm({ ...form, max_discount: e.target.value })}
-                className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm focus:ring-2 focus:ring-primary/10 outline-none"
-                placeholder="None"
-              />
-            </div>
-            <div>
-              <label htmlFor="coupons-starts-at" className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">Starts At</label>
-              <input id="coupons-starts-at"
-                type="date"
-                value={form.starts_at}
-                onChange={(e) => setForm({ ...form, starts_at: e.target.value })}
-                className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm focus:ring-2 focus:ring-primary/10 outline-none"
-              />
-            </div>
-            <div>
-              <label htmlFor="coupons-expires-at" className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">Expires At</label>
-              <input id="coupons-expires-at"
-                type="date"
-                value={form.expires_at}
-                onChange={(e) => setForm({ ...form, expires_at: e.target.value })}
-                className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm focus:ring-2 focus:ring-primary/10 outline-none"
-              />
-            </div>
-          </div>
-          <div className="flex items-center gap-3 pt-1">
-            <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form.is_active}
-                onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
-                className="h-4 w-4 rounded border-border"
-              />
-              Active
-            </label>
-            <div className="flex-1" />
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => { setShowForm(false); setEditingId(null); }}
-                className="rounded-lg border border-border bg-background px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground transition-all"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => editingId ? handleUpdate(editingId) : handleCreate()}
-                disabled={loading || !form.code || !form.value}
-                className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-all disabled:opacity-50 inline-flex items-center gap-1.5"
-              >
-                {loading && <Loader2 className="w-3 h-3 animate-spin" />}
-                {editingId ? 'Save Changes' : 'Create Coupon'}
-              </button>
-            </div>
-          </div>
-        </div>
+      {formInitial !== null && (
+        <CouponForm
+          key={formInitial.id ?? 'new'}
+          initial={formInitial}
+          editingId={editingId}
+          loading={loading}
+          onSave={(form) => {
+            if (editingId !== null) void handleUpdate(editingId, form);
+            else void handleCreate(form);
+          }}
+          onClose={() => {
+            setFormInitial(null);
+            setEditingId(null);
+          }}
+        />
       )}
 
       {/* Table */}

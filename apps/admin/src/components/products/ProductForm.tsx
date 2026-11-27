@@ -14,6 +14,7 @@ import {
 import { ProductSpecsEditor } from './ProductSpecsEditor';
 import { ProductImageManager } from './ProductImageManager';
 import { BASE_PATH } from '@/lib/api/renewal';
+import { slugify } from '@/lib/slugify';
 import type { AdminBrand, AdminCategory, AdminProduct } from '@/lib/api/types';
 import {
   Package, DollarSign, Tag, Image as ImageIcon, Search, CheckCircle2,
@@ -76,14 +77,6 @@ function toEgp(minor: number | null | undefined): string {
   return minor === null || minor === undefined ? '' : (minor / 100).toFixed(2);
 }
 
-function slugify(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, '')
-    .replace(/[\s_]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
-}
 
 function initialInput(product?: AdminProduct): ProductFormInput {
   return {

@@ -199,4 +199,49 @@ export function ActivityItem({
     </li>
   );
 }
+
+/**
+ * Inline label + value stat, as used in the taxonomy managers' headers.
+ * (Not `StatCard` — that is a dashboard tile. This is the small pill that
+ * sits next to a manager's title.)
+ *
+ * One copy: the category and brand managers each had one, differing only
+ * in class order (`font-bold text-foreground tabular-nums` vs the same
+ * three classes in a different order) — no visual difference.
+ */
+export function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <span className="rounded-lg border border-border bg-card px-2.5 py-1">
+      <span className="font-bold text-foreground tabular-nums">{value}</span>{' '}
+      <span className="text-muted-foreground">{label}</span>
+    </span>
+  );
+}
+
+/** Tone pill, as used in the taxonomy managers' tables. One copy — was byte-identical in both. */
+export function Chip({ tone, children }: { tone: 'success' | 'muted' | 'destructive'; children: ReactNode }) {
+  const styles = {
+    success: 'border-success/20 bg-success/10 text-success',
+    muted: 'border-border bg-muted text-muted-foreground',
+    destructive: 'border-destructive/20 bg-destructive/10 text-destructive',
+  };
+
+  return (
+    <span className={`rounded-full border px-1.5 py-[1px] text-[10px] font-bold ${styles[tone]}`}>
+      {children}
+    </span>
+  );
+}
+
+const fieldBase =
+  'h-9 w-full rounded-lg border bg-background px-3 text-sm outline-none transition-all focus:ring-2 focus:ring-primary/10';
+
+/**
+ * Input border by error state, for the taxonomy managers' dialogs.
+ * One copy — was byte-identical (with `fieldBase`) in both managers.
+ */
+export function fieldClass(error: string | undefined): string {
+  return `${fieldBase} ${error === undefined ? 'border-border' : 'border-destructive'}`;
+}
+
 export { EmptyState };
