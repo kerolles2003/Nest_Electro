@@ -120,9 +120,7 @@ export interface ProductFormInput {
   expectedUpdatedAt?: string;
 }
 
-function toWriteBody(input: ProductFormInput): Omit<CreateProductBody, 'sku'> {
-  const basePrice = toPiastres(input.basePrice) ?? 0;
-
+function toWriteBody(input: ProductFormInput, basePrice: number): Omit<CreateProductBody, 'sku'> {
   const length = Number.parseInt(input.length, 10);
   const width = Number.parseInt(input.width, 10);
   const height = Number.parseInt(input.height, 10);
@@ -215,6 +213,28 @@ function revalidateCatalogue(productId?: string): void {
 }
 
 /**
+ * A missing, unparseable or zero base price fails HERE with a field error.
+ * The old code did `toPiastres(input.basePrice) ?? 0`, so a cleared price
+ * box sent a 0 EGP product to the API — which refused it (`@Min(1)`,
+ * "basePrice must be greater than zero") with a 400 the form could only
+ * show as a generic failure. The API's rule is mirrored here so the
+ * operator is told which box is wrong before the round trip.
+ */
+function checkedBasePrice(input: ProductFormInput): number | ProductActionResult {
+  const basePrice = toPiastres(input.basePrice);
+
+  if (basePrice === null || basePrice <= 0) {
+    return {
+      ok: false,
+      error: 'Enter a base price greater than zero.',
+      fieldErrors: { basePrice: 'Enter a base price greater than zero.' },
+    };
+  }
+
+  return basePrice;
+}
+
+/**
  * Creates a product — UNPUBLISHED, whatever the form says.
  *
  * `isActive` is not sent. The API defaults it to `false` here against the
@@ -226,8 +246,11 @@ function revalidateCatalogue(productId?: string): void {
 export async function createProductAction(input: ProductFormInput): Promise<ProductActionResult> {
   await requireAdminActor();
 
+  const basePrice = checkedBasePrice(input);
+  if (typeof basePrice !== 'number') return basePrice;
+
   const res = await tryApi(() =>
-    api.createProduct({ sku: input.sku.trim().toUpperCase(), ...toWriteBody(input) }),
+    api.createProduct({ sku: input.sku.trim().toUpperCase(), ...toWriteBody(input, basePrice) }),
   );
 
   if (!res.ok) {
@@ -249,8 +272,11 @@ export async function updateProductAction(
 ): Promise<ProductActionResult> {
   await requireAdminActor();
 
+  const basePrice = checkedBasePrice(input);
+  if (typeof basePrice !== 'number') return basePrice;
+
   const body: UpdateProductBody = {
-    ...toWriteBody(input),
+    ...toWriteBody(input, basePrice),
     ...(input.expectedUpdatedAt !== undefined
       ? { expectedUpdatedAt: input.expectedUpdatedAt }
       : {}),

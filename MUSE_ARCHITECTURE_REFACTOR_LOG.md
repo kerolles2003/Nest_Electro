@@ -497,7 +497,18 @@ P2 ×3, P3 ×1**.
   share the schema with the component for instant feedback. Minimal safe
   step: reject unparseable/missing `basePrice` instead of defaulting to 0;
   reject NaN `sortOrder`; require inventory reason ≥ 3 chars like orders.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE (minimal step). `product.actions.ts`:
+  `toWriteBody` now takes the validated base price as a parameter; new
+  `checkedBasePrice` rejects a missing/unparseable/≤ 0 base price with a
+  field error before the API call (verified: the API DTO enforces `@Min(1)`
+  "basePrice must be greater than zero", so the old `?? 0` could never have
+  created a free product — it produced a confusing API 400 instead of a
+  field error). `category-brand.actions.ts`: new `checkedSortOrder` — an
+  empty sort order is still omitted, but a non-empty non-numeric one now
+  fails with a field error instead of being silently dropped.
+  `inventory.actions.ts`: the reason now requires ≥ 3 chars, matching the
+  order moves. Verified: `pnpm --filter admin type-check` exit 0. Full Zod
+  schemas shared with the components remain a follow-up.
 
 ### F-AD-10 — Dead exports, stale shapes, small inconsistencies (P3)
 

@@ -104,9 +104,7 @@ function revalidateTaxonomy(): void {
   refresh();
 }
 
-function categoryBody(input: CategoryInput) {
-  const sortOrder = Number.parseInt(input.sortOrder, 10);
-
+function categoryBody(input: CategoryInput, sortOrder: number | null) {
   return {
     slug: input.slug.trim(),
     name: { en: input.nameEn.trim(), ar: orNull(input.nameAr) },
@@ -117,15 +115,39 @@ function categoryBody(input: CategoryInput) {
     // '' means "make it a root", which is a real instruction and not an
     // omission — so it maps to an explicit null rather than being dropped.
     parentId: orNull(input.parentId),
-    ...(Number.isFinite(sortOrder) ? { sortOrder } : {}),
+    ...(sortOrder !== null ? { sortOrder } : {}),
     isActive: input.isActive,
   };
+}
+
+/**
+ * An empty sort order means "no explicit order" and is omitted; a non-empty
+ * one that is not a number is an error. The old code silently dropped a NaN
+ * sort order, so a typo in the box vanished instead of being reported.
+ */
+function checkedSortOrder(input: CategoryInput): number | null | CategoryActionResult {
+  if (input.sortOrder.trim() === '') return null;
+
+  const sortOrder = Number.parseInt(input.sortOrder, 10);
+
+  if (!Number.isFinite(sortOrder)) {
+    return {
+      ok: false,
+      error: 'Sort order must be a whole number.',
+      fieldErrors: { sortOrder: 'Sort order must be a whole number.' },
+    };
+  }
+
+  return sortOrder;
 }
 
 export async function createCategoryAction(input: CategoryInput): Promise<CategoryActionResult> {
   await requireAdminActor();
 
-  const res = await tryApi(() => api.createCategory(categoryBody(input)));
+  const sortOrder = checkedSortOrder(input);
+  if (typeof sortOrder !== 'number' && sortOrder !== null) return sortOrder;
+
+  const res = await tryApi(() => api.createCategory(categoryBody(input, sortOrder)));
 
   if (!res.ok) {
     return { ok: false, error: operatorMessage(res.error), fieldErrors: fieldErrorsFrom(res.error) };
@@ -142,7 +164,10 @@ export async function updateCategoryAction(
 ): Promise<CategoryActionResult> {
   await requireAdminActor();
 
-  const res = await tryApi(() => api.updateCategory(id, categoryBody(input)));
+  const sortOrder = checkedSortOrder(input);
+  if (typeof sortOrder !== 'number' && sortOrder !== null) return sortOrder;
+
+  const res = await tryApi(() => api.updateCategory(id, categoryBody(input, sortOrder)));
 
   if (!res.ok) {
     return { ok: false, error: operatorMessage(res.error), fieldErrors: fieldErrorsFrom(res.error) };
