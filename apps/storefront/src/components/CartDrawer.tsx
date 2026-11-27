@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, ShieldCheck, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useCart } from '@/components/cart/CartProvider';
+import { lineNotice } from '@/components/cart/line-notice';
 import { cartLineImageUrl } from '@/lib/images';
 import { useUIStore } from '@/stores/ui-store';
 import { QuantitySelector } from './QuantitySelector';
@@ -139,22 +140,6 @@ export function CartDrawer() {
       </div>
     </>
   );
-}
-
-/** What the API says about a line that is not simply `OK`. */
-function lineNotice(line: CartLine): string | null {
-  switch (line.status) {
-    case 'OK':
-      return null;
-    case 'PRICE_CHANGED':
-      return `Price changed — now ${line.unitPrice.formatted}`;
-    case 'REDUCED_STOCK':
-      return `Only ${String(line.availableQuantity)} left — ${String(line.effectiveQuantity)} will be ordered`;
-    case 'OUT_OF_STOCK':
-      return 'Out of stock — remove it to continue';
-    case 'UNAVAILABLE':
-      return 'No longer available — remove it to continue';
-  }
 }
 
 function CartDrawerLine({

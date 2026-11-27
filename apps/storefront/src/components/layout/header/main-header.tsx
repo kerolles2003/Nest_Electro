@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Cpu } from 'lucide-react';
-import { SearchBar } from './search-bar';
+import { SearchBar } from '@/components/SearchBar';
 import { CartButton } from '@/components/CartButton';
 import { UserMenu } from '@/components/UserMenu';
 import { MobileMenu } from './mobile-menu';

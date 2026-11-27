@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 
-import { SearchBar } from '@/components/layout/header/search-bar';
+import { SearchBar } from '@/components/SearchBar';
 import type { Category } from '@nest/types';
 
 interface HeroBannerProps {

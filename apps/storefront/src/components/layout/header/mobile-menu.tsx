@@ -5,7 +5,7 @@ import { Menu, X, ChevronRight, ChevronDown } from "lucide-react";
 import { MAIN_NAV_LINKS } from '@nest/config/constants';
 import { Category } from '@nest/types';
 import Link from 'next/link';
-import { SearchBar } from './search-bar';
+import { SearchBar } from '@/components/SearchBar';
 import { cn } from '@nest/ui';
 
 interface MobileMenuProps {

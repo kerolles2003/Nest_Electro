@@ -41,7 +41,7 @@ export default async function SearchPage(props: SearchPageProps) {
     return (
       <div className="container-nest py-6">
         <h1 className="text-xl font-heading font-semibold text-foreground mb-4">Search Products</h1>
-        <SearchBar />
+        <SearchBar variant="page" />
         <div className="text-center py-16 border border-border rounded-md bg-surface mt-6">
           <Search className="w-10 h-10 text-foreground-subtle mx-auto mb-3" />
           <h2 className="text-lg font-semibold text-foreground mb-1">Search for products</h2>
@@ -71,7 +71,7 @@ export default async function SearchPage(props: SearchPageProps) {
         </div>
       </div>
 
-      <SearchBar initialQuery={query} />
+      <SearchBar initialQuery={query} variant="page" />
 
       <div className="mt-6">
         {products.length === 0 ? (

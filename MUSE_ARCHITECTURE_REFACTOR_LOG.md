@@ -240,7 +240,39 @@ lines; packages/ui 25 files / 1,756 lines. Next.js 16.2.4, React 19.2.4.
   `home/FeaturedProducts.tsx` vs `home/NewArrivals.tsx`.
 - **Fix:** one `SearchBar` with optional `categories`; shared `CartLines`
   component; shared `ProductRail` component.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE (with two reasoned scope changes).
+  - SearchBar: unified. The header/hero bar and the search-page bar are
+    now one component at `components/SearchBar.tsx` (`categories?` —
+    a select when given, the static "All categories" label when not;
+    `variant: 'header' | 'page'` keeps each placement's exact classes,
+    placeholder and aria-label). `components/layout/header/search-bar.tsx`
+    deleted; `MainHeader`, `HeroBanner`, `MobileMenu` (a fourth importer
+    the first grep missed — caught by the live 500, see below) and the
+    search page updated (`variant="page"`).
+  - Cart lines: the literally duplicated `lineNotice()` is now one
+    shared `components/cart/line-notice.ts`, used by both `CartDrawerLine`
+    and `CartRow`. The two renderers themselves were NOT merged: their
+    layouts genuinely differ (drawer: compact div, icon remove, unit
+    price under the name; page: roomy `li`, SKU, line total + "each",
+    labelled Remove button) — a shared component would be a
+    variant-branched config object, not an abstraction.
+  - Rails: the shared piece is the section heading, now
+    `components/home/SectionHeading.tsx` (kicker/title/href/linkLabel),
+    used by FeaturedProducts, NewArrivals and CategoryGrid. A full
+    `ProductRail` was NOT built: the rails differ in card variant (grid
+    vs list), grid, count (all vs first 8), stagger (100ms vs 50ms) and
+    section wrapper — nine props for two call sites. BrandsStrip keeps
+    its own heading (no link, different title size).
+  - Verified: `pnpm --filter storefront type-check` exit 0; lint exit 0,
+    15 warnings (unchanged); home 200, `/search?q=esp32` 200, `/cart`
+    200. Playwright (headless, live dev server): added a product from
+    the listing — drawer shows 1 `cart-line`, subtotal 380.00 EGP;
+    `/cart` shows 1 `cart-page-line`, same subtotal. Lesson: after a
+    file move, grep the WHOLE tree for the old path — `mobile-menu.tsx`
+    was a fourth `search-bar` importer the first grep missed, and the
+    typecheck did not catch the missing module; the live 500 did. The
+    full e2e suite was not run: its config owns its servers and refuses
+    to start while the demo API holds port 3002.
 
 ### F-SF-09 — God components with inner components (P2)
 
