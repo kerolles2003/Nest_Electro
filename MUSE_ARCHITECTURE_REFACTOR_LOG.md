@@ -758,7 +758,16 @@ P3 ×3 = 14 findings**.
 - **Fix:** delete `use-toast.ts` (already done under F-TS-01), keep the
   `toast.tsx` version, add `"warning"` to the union (with icon + colour
   maps), and clear the dismiss timer on unmount.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE. `use-toast.ts` was already deleted under
+  F-TS-01. `Toast["type"]` now includes `"warning"` (`AlertTriangle`,
+  `text-warning`, `border-l-warning`, default title "Warning"); the
+  auto-dismiss timers are tracked in a ref and cleared in a `useEffect`
+  cleanup on unmount. Also fixed the F-SH-09 dark-mode half of this file:
+  the hard-coded inline `backgroundColor: 'white'` / `color: '#1a1a2e'`
+  is gone — the toast now uses `bg-background text-foreground` theme-token
+  classes (both apps define them, including the storefront `.dark` block),
+  so it no longer renders light-on-dark. Verified: `pnpm --filter @nest/ui
+  exec tsc --noEmit` exit 0.
 
 ### F-SH-14 — Type-only layer inversion: `lib/api/viewer.ts` imports a type from a client provider (P3)
 
