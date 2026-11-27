@@ -121,13 +121,13 @@ export async function getDashboardStats(window?: DashboardWindowKey) {
     return {
       productCount: d.products.total,
       customerCount: d.customers.total,
-      lowStock: d.products.lowStock.map((p) => ({
-        name_en: p.name,
-        stock_quantity: p.onHand,
-        reserved_quantity: 0,
-        low_stock_threshold: p.lowStockThreshold,
-        sku: p.sku,
-      })),
+      // The API's low-stock items are passed through as they are — no
+      // renaming into the old Supabase column names (`name_en`,
+      // `stock_quantity`, `reserved_quantity: 0`). That mapping was a
+      // leftover from the legacy table; `onHand` IS the available figure
+      // the page shows, so the rename added a translation and a fake
+      // `reserved_quantity` for nothing.
+      lowStock: d.products.lowStock,
       /*
        * The window the SERVER applied, not the one that was asked for. They are
        * the same today; they would stop being the same the moment a default

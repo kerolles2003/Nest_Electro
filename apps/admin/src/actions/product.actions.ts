@@ -9,7 +9,6 @@ import { toMinor } from '@nest/types';
 import type {
   AdminProduct,
   CreateProductBody,
-  HardDeleteResult,
   UpdateProductBody,
 } from '@/lib/api/types';
 
@@ -344,30 +343,4 @@ export async function restoreProductAction(id: string): Promise<ProductActionRes
   revalidateCatalogue(id);
 
   return { ok: true, product: res.data.data };
-}
-
-export interface HardDeleteActionResult {
-  ok: boolean;
-  error?: string;
-  result?: HardDeleteResult;
-}
-
-/**
- * Permanent, and it destroys the images nothing else is showing.
- *
- * SUPER_ADMIN only and refused for a product any order refers to — orders keep
- * `productId` for traceability and reorder, and destroying the document turns
- * that into a dangling id. The refusal names the order count, and soft delete
- * is the answer for that case, which is what soft delete is for.
- */
-export async function hardDeleteProductAction(id: string): Promise<HardDeleteActionResult> {
-  await requireAdminActor();
-
-  const res = await tryApi(() => api.hardDeleteProduct(id));
-
-  if (!res.ok) return { ok: false, error: operatorMessage(res.error) };
-
-  revalidateCatalogue();
-
-  return { ok: true, result: res.data.data };
 }

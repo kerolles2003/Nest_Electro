@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 
-export interface AuditLogEntry {
+export interface AuditLogInsert {
   adminId: string
   action: string
   entityType: string
@@ -63,7 +63,7 @@ export async function logAdminAction({
   changes = null,
   ipAddress = null,
   userAgent = null,
-}: AuditLogEntry) {
+}: AuditLogInsert) {
   if (!UUID.test(adminId)) {
     if (!brokenTrailReported) {
       brokenTrailReported = true

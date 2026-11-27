@@ -101,7 +101,14 @@ export function ProductTable({
   const state = searchParams.get('state') ?? '';
   const categoryId = searchParams.get('category') ?? '';
   const brandId = searchParams.get('brand') ?? '';
-  const sort = (searchParams.get('sort') ?? 'updated') as AdminProductSort;
+  // The page guards the same value before fetching; the table re-reads the
+  // raw param for the `<select>`, so it guards it too — an invalid
+  // `?sort=banana` used to reach the select as its value while the page
+  // fetched with the fallback, showing a sort the list was not in.
+  const rawSort = searchParams.get('sort') ?? 'updated';
+  const sort: AdminProductSort = (PRODUCT_SORTS as readonly string[]).includes(rawSort)
+    ? (rawSort as AdminProductSort)
+    : 'updated';
   const hasFilters = q !== '' || state !== '' || categoryId !== '' || brandId !== '';
 
   const run = async (

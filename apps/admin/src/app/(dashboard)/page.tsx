@@ -426,14 +426,14 @@ export default async function AdminPage(props: {
                     className="flex items-center justify-between gap-4 px-6 py-4"
                   >
                     <div className="min-w-0">
-                      <p className="text-sm font-medium">{item.name_en}</p>
+                      <p className="text-sm font-medium">{item.name}</p>
                       <p className="text-xs text-muted-foreground">
                         {item.sku}
                       </p>
                     </div>
                     <div className="shrink-0 text-right">
                       <strong className="text-destructive tabular-nums">
-                        {item.stock_quantity - (item.reserved_quantity ?? 0)}
+                        {item.onHand}
                       </strong>
                       <p className="text-xs text-muted-foreground">available</p>
                     </div>

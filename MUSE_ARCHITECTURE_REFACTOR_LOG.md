@@ -554,7 +554,28 @@ P2 ×3, P3 ×1**.
   replace the `getDashboardStats` legacy mapping with the API shape
   directly; unify `AuditLogEntry`; replace the two `!` assertions with a
   startup guard.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE. Zero callers verified by grep for all
+  five dead exports before deleting them: `getCustomer`,
+  `destroyMedia`, `inventoryReconciliation`, `getShippingRate` (all in
+  `endpoints.ts`), `hardDeleteProductAction` + its `HardDeleteActionResult`
+  (product.actions.ts), and the endpoint it alone called,
+  `hardDeleteProduct`. The now-unused `HardDeleteResult` /
+  `ReconciliationReport` imports were removed with them; the type
+  definitions themselves stay in `lib/api/types.ts` (domain types, not
+  misleading exports). `template.tsx` was a pure passthrough
+  (`<>{children}</>`) — deleted via `git rm`. `getDashboardStats` no
+  longer renames the API's low-stock items into legacy Supabase column
+  names; the dashboard page now reads `item.name` / `item.onHand`
+  directly (the rendered number is unchanged — `onHand` was already the
+  figure shown). The Supabase insert-payload type in `log-action.ts` is
+  renamed `AuditLogInsert`, so only one `AuditLogEntry` (the API's read
+  shape) exists. `ProductTable`'s sort now uses the same `PRODUCT_SORTS`
+  guard the page uses, so an invalid `?sort=` can no longer desync the
+  select from the fetched list. Admin `lib/supabase.ts` now throws the
+  same explicit "Supabase is not configured" error as the storefront
+  instead of the two `!` assertions. Verified: `pnpm --filter admin
+  type-check` exit 0; `pnpm --filter admin lint` exit 0, 29 warnings
+  (unchanged).
 
 ## Shared-layers findings (auditor report `/tmp/fe-audit/shared.md`, 2026-11-27)
 
