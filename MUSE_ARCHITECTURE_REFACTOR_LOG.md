@@ -836,7 +836,30 @@ P3 ×3 = 14 findings**.
   the two `lib/api/types.ts` copies. Minimal safe step in this mission:
   reconcile the concrete disagreements against the served OpenAPI document
   and mark the legacy exports deprecated.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE (minimal safe step). Reconciled against
+  the served OpenAPI document (`docs/api/openapi.v1.json`) AND the live
+  API: `PaginationMetaDto` sends `hasPrev` (live `GET /products` meta
+  confirms) — the storefront was right, the admin's `hasPrevious` was
+  wrong; `AuthUserDto`/`AdminCustomerDto` send `emailVerified: boolean`
+  — the admin's `emailVerifiedAt: string | null` was wrong in all three
+  declarations (`PaginationMeta`, `AuthUser`, `AdminCustomerSummary`),
+  and `emailVerifiedAt` is a DB-internal field the wire never carries.
+  All three admin declarations fixed; the fields were declared but never
+  read, so no call-site changes were needed. The shared `StatusBadge`
+  map was also missing three live order statuses — `placed`,
+  `confirmed`, `delivery_failed` rendered with the muted fallback;
+  added (placed → warning, confirmed → primary, delivery_failed →
+  destructive). The admin's badge wraps the shared one, so one fix
+  covers both. The legacy `OrderStatus` / `PaymentStatus` /
+  `FulfillmentStatus` consts + type aliases in `packages/types/src/enums.ts`
+  are now marked `@deprecated` with pointers to the live unions
+  (`ModerationStatus` is live and untouched). NOT done: moving the wire
+  types into `packages/types` or generating them from OpenAPI, and
+  deleting one `lib/api/types.ts` copy — that is a cross-app migration
+  (the two copies have already diverged in more than these fields, and
+  unifying them means choosing one home for the storefront's and the
+  admin's different slices). Verified: type-check exit 0 for
+  `@nest/types`, `@nest/ui`, storefront, admin.
 
 ### F-SH-02 — Shared CSP is unreachable through the package; both proxies bypass the boundary with a relative path (P0)
 

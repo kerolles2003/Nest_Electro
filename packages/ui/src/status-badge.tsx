@@ -9,6 +9,7 @@ const statusStyles: Record<string, string> = {
   in_stock: "bg-success/10 text-success border-success/20",
   // Warning / pending states
   pending: "bg-warning/10 text-warning border-warning/20",
+  placed: "bg-warning/10 text-warning border-warning/20",
   processing: "bg-warning/10 text-warning border-warning/20",
   unfulfilled: "bg-warning/10 text-warning border-warning/20",
   pending_payment: "bg-warning/10 text-warning border-warning/20",
@@ -18,11 +19,13 @@ const statusStyles: Record<string, string> = {
   // Destructive / failure states
   cancelled: "bg-destructive/10 text-destructive border-destructive/20",
   failed: "bg-destructive/10 text-destructive border-destructive/20",
+  delivery_failed: "bg-destructive/10 text-destructive border-destructive/20",
   rejected: "bg-destructive/10 text-destructive border-destructive/20",
   verification_rejected: "bg-destructive/10 text-destructive border-destructive/20",
   out_of_stock: "bg-destructive/10 text-destructive border-destructive/20",
   returned: "bg-destructive/10 text-destructive border-destructive/20",
   // Primary / in-progress states
+  confirmed: "bg-primary/10 text-primary border-primary/20",
   shipped: "bg-primary/10 text-primary border-primary/20",
   // Muted / neutral states
   inactive: "bg-muted text-muted-foreground border-border",
