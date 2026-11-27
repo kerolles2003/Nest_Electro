@@ -93,6 +93,14 @@ export default async function RootLayout({
          */}
         <script
           nonce={nonce}
+          // The browser hides a script's `nonce` content attribute from
+          // the DOM once parsed (anti-exfiltration), so React's hydration
+          // diff sees the DOM element WITHOUT the nonce the flight payload
+          // carries — a mismatch on every page load. `suppressHydrationWarning`
+          // is the correct escape hatch here (same as on `<html>`/`<body>`
+          // above): the script's content is static, and CSP enforcement uses
+          // the parsed nonce, not React's virtual DOM.
+          suppressHydrationWarning
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var t=localStorage.getItem('nest-theme');var d=t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();`,
           }}
