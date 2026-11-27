@@ -1198,7 +1198,48 @@ P3 ×3 = 14 findings**.
   `lib/api/client.ts`. Package changes need a lockfile refresh (`pnpm
   install`); verify the registry is reachable from the sandbox first — if
   not, record the exact edits for the owner to apply.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE, with one environment caveat (below).
+  Verified each claim first: `zod` has 0 imports in the storefront;
+  `@supabase/supabase-js` has 0 direct imports in either app; the admin
+  imports nothing from `@nest/services` / `@nest/providers` (its
+  `services.ts` only mentions them in a comment explaining they are NOT
+  used) — but `@nest/config` IS used by the admin (`proxy.ts` imports
+  `@nest/config/csp`, F-SH-02), so it stays, and the storefront DOES use
+  services/providers (`lib/services.ts`, the legacy Supabase layer), so
+  they stay there too. Corrections to the finding: the admin's
+  `lib/api/client.ts` ALREADY has `import 'server-only'` — it was
+  resolving via hoisting; the package.json addition makes it a real
+  declared dependency. Changes: storefront `@supabase/ssr` ^0.5.1 →
+  ^0.7.0 (the admin's version; the `createServerClient` call shape is
+  identical in both apps), removed `zod` + `@supabase/supabase-js`
+  from the storefront; admin removed `@nest/services`,
+  `@nest/providers`, `@supabase/supabase-js`, added `server-only`
+  ^0.0.1, and its `next.config.ts` transpilePackages drops services/
+  providers; root `package.json` dropped its unused
+  `@supabase/supabase-js` ^2.105.1 (no root code imports it); the
+  `tailwindcss` v3 devDependency left over from F-SH-08 is removed
+  from `packages/config/package.json`. Registry IS reachable (`pnpm
+  view` works), but **`pnpm install` cannot complete in this sandbox:
+  every pnpm write fails on `chown` (EPERM outside a user namespace,
+  EINVAL inside `unshare -r` — the sandbox blocks the syscall).** The
+  lockfile was therefore hand-edited (importer sections only, 6
+  insertions / 26 deletions) and verified without pnpm: YAML parses;
+  a script comparing all 10 importers against their manifests finds
+  no mismatch except `packages/ui`'s auto-installed Radix peer deps
+  (`react`/`react-dom`, pre-existing `autoInstallPeers` behaviour,
+  not an edit); every version string the importers reference exists
+  in `packages:`/`snapshots:` (the new `0.7.0` and `server-only`
+  resolutions were already in the tree — the admin and storefront
+  respectively already use them). Orphaned `packages:`/`snapshots:`
+  entries (`@supabase/ssr@0.5.2` etc.) are left in place; a real
+  `pnpm install` prunes them. **Caveat: the sandbox's `node_modules`
+  is still the pre-change tree — the owner's first `pnpm install` on
+  his machine is the real confirmation that the new lockfile
+  installs cleanly; if it fails, the package.json edits are the
+  small, revertible part.** Verified with the current tree:
+  storefront + admin type-check exit 0; storefront lint 14 warnings,
+  admin lint 10 warnings (both unchanged); `@nest/config` type-check
+  exit 0.
 
 ### F-SH-12 — `SectionHeader` name collision + heading-level chaos (`<h1>` in a section component, `<h3>` in `CardTitle`) (P3)
 

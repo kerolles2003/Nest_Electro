@@ -7,10 +7,6 @@ settings:
 importers:
 
   .:
-    dependencies:
-      '@supabase/supabase-js':
-        specifier: ^2.105.1
-        version: 2.105.1
     devDependencies:
       '@types/node':
         specifier: ^20.0.0
@@ -30,12 +26,6 @@ importers:
       '@nest/config':
         specifier: workspace:*
         version: link:../../packages/config
-      '@nest/providers':
-        specifier: workspace:*
-        version: link:../../packages/providers
-      '@nest/services':
-        specifier: workspace:*
-        version: link:../../packages/services
       '@nest/types':
         specifier: workspace:*
         version: link:../../packages/types
@@ -45,9 +35,9 @@ importers:
       '@supabase/ssr':
         specifier: ^0.7.0
         version: 0.7.0(@supabase/supabase-js@2.105.1)
-      '@supabase/supabase-js':
-        specifier: ^2.45.4
-        version: 2.105.1
+      server-only:
+        specifier: ^0.0.1
+        version: 0.0.1
       lucide-react:
         specifier: ^0.453.0
         version: 0.453.0(react@19.2.4)
@@ -226,11 +216,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ui
       '@supabase/ssr':
-        specifier: ^0.5.1
-        version: 0.5.2(@supabase/supabase-js@2.105.1)
-      '@supabase/supabase-js':
-        specifier: ^2.45.4
-        version: 2.105.1
+        specifier: ^0.7.0
+        version: 0.7.0(@supabase/supabase-js@2.105.1)
       lucide-react:
         specifier: ^0.453.0
         version: 0.453.0(react@19.2.4)
@@ -249,9 +236,6 @@ importers:
       server-only:
         specifier: ^0.0.1
         version: 0.0.1
-      zod:
-        specifier: ^3.23.0
-        version: 3.25.76
       zustand:
         specifier: ^5.0.0
         version: 5.0.12(@types/react@19.2.14)(react@19.2.4)
@@ -284,11 +268,7 @@ importers:
         specifier: ^5
         version: 5.9.3
 
-  packages/config:
-    devDependencies:
-      tailwindcss:
-        specifier: ^3.4.0
-        version: 3.4.19
+  packages/config: {}
 
   packages/providers:
     dependencies:
