@@ -123,7 +123,21 @@ lines; packages/ui 25 files / 1,756 lines. Next.js 16.2.4, React 19.2.4.
 - **Fix:** (pending — owner decision if the blog's home changes; the
   minimal safe step is `server-only` guards + deleting the 3 dead
   `getCached*` wrappers. Recorded as a candidate, not yet decided.)
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE (minimal safe step). Deleted the three
+  dead wrappers `getCachedCategoryBySlug` / `getCachedBrandBySlug` /
+  `getCachedProductBySlug` from `apps/storefront/src/lib/services.ts`
+  (zero callers verified — the catalogue pages moved to the NestJS API
+  in F-SF-02); `getCachedBlogPostBySlug` stays — it is live from
+  `blog/[slug]`'s `generateMetadata` + page. Added an explicit
+  `import 'server-only'` to `services.ts` (the guard was previously only
+  transitive via `lib/supabase.ts`). Verified: `pnpm --filter storefront
+  type-check` exit 0; lint exit 0, 15 warnings (unchanged); home 200,
+  /products 200 on the live dev server. `/blog` returns 500 on this dev
+  server — pre-existing, NOT a regression: `env.sh` carries no Supabase
+  variables, and the same 500 reproduces with this change stashed. The
+  blog's real fix (a posts model in the API) is the Phase 8 / owner
+  decision D-07; `view-model.ts` is untouched (pure type-only functions,
+  no Supabase access).
 
 ### F-SF-04 — Product page double-fetch (P1)
 
