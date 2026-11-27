@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { ADMIN_REFRESH_COOKIE } from '@/lib/api/session';
 import { PATH_HEADER } from '@/lib/api/renewal';
 import { logAdminAuthFailure } from '@/lib/logger';
-import { cspRequest } from '../../../packages/config/src/content-security-policy';
+import { cspRequest } from '@nest/config/csp';
 
 /**
  * The navigation guard.

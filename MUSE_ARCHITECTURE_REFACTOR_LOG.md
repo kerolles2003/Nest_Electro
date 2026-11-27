@@ -490,7 +490,13 @@ P3 ×3 = 14 findings**.
 - **Fix:** add `"./csp": "./src/content-security-policy.ts"` to
   `packages/config/package.json` `exports` and change both `proxy.ts`
   imports to `@nest/config/csp`.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE (commit `f-sh-02`, see below). Added the
+  `./csp` export; `apps/storefront/src/proxy.ts:4` and
+  `apps/admin/src/proxy.ts:5` now import `{ cspRequest }` from
+  `@nest/config/csp` — no more `../../../packages/config/src/…` bypass.
+  Verified: `pnpm --filter storefront type-check` exit 0 and `pnpm --filter
+  admin type-check` exit 0 after the change. No runtime behaviour change
+  (same module, same export); the CSP itself is untouched.
 
 ### F-SH-03 — Duplicate `BlogPost`/`BlogFilters` interfaces merge silently in `packages/types` (P1)
 
