@@ -347,7 +347,13 @@ P2 ×3, P3 ×1**.
 - **Why it matters:** latency on every admin navigation + needless API load.
 - **Fix:** wrap `readIdentity()` in React `cache()` (per-request dedup, same
   pattern as `getCachedClient`).
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE. `readIdentity` in
+  `apps/admin/src/lib/api/identity.ts:94` is now `cache(async () => …)`; the
+  layout's `readAdminIdentity()`, every page's `requireAdmin()`, and every
+  action's `requireAdminActor()` all flow through it, so a navigation now
+  costs one `GET /auth/me` instead of 2–3. The cache is per-request, so no
+  staleness across navigations or actions. Verified: `pnpm --filter admin
+  type-check` exit 0.
 
 ### F-AD-06 — Zero memoization; `ProductForm` (818 lines) re-renders whole form + image manager + specs editor on every keystroke (P1)
 

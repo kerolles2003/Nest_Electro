@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { cache } from 'react';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { tryApi } from './client';
@@ -90,8 +91,16 @@ export type IdentityOutcome =
  * **Never throws.** The header renders on every page including error pages, and
  * an unreachable API must degrade to a stated unknown rather than take the
  * console down.
+ *
+ * Wrapped in React `cache()`: the dashboard layout (`readAdminIdentity()`),
+ * every page (`requireAdmin()`), and every Server Action
+ * (`requireAdminActor()`) all resolve the identity from the same `GET
+ * /auth/me` — without dedup that is 2–3 identical API round-trips per
+ * navigation, sequential before the page's own fetches. The cache is
+ * per-request (per render pass), so a later navigation or action re-resolves
+ * it; nothing stale can leak across requests.
  */
-export async function readIdentity(): Promise<IdentityOutcome> {
+export const readIdentity = cache(async (): Promise<IdentityOutcome> => {
   if ((await readSession()) === null) return { status: 'unauthenticated' };
 
   const result = await tryApi(() => api.currentUser());
@@ -154,7 +163,7 @@ export async function readIdentity(): Promise<IdentityOutcome> {
       initials: initialsOf(user.fullName),
     },
   };
-}
+});
 
 /**
  * The identity, or `null` when there is not one to show.
