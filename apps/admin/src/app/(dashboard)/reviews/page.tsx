@@ -50,7 +50,7 @@ export default async function ReviewsPage(props: {
   const statusFilter = (sp.status as string) || '';
   const limit = 25;
 
-  let query = (supabase as any)
+  let query = supabase
     .from('reviews')
     .select(
       `*, product:products(name_en, slug), profiles(full_name, avatar_url)`,
@@ -73,26 +73,26 @@ export default async function ReviewsPage(props: {
   const totalPages = Math.ceil(total / limit);
 
   /* Stats */
-  const { count: totalCount } = await (supabase as any)
+  const { count: totalCount } = await supabase
     .from('reviews')
     .select('*', { count: 'exact', head: true });
 
-  const { count: pendingCount } = await (supabase as any)
+  const { count: pendingCount } = await supabase
     .from('reviews')
     .select('*', { count: 'exact', head: true })
     .eq('moderation_status', 'pending');
 
-  const { count: approvedCount } = await (supabase as any)
+  const { count: approvedCount } = await supabase
     .from('reviews')
     .select('*', { count: 'exact', head: true })
     .eq('moderation_status', 'approved');
 
-  const { count: rejectedCount } = await (supabase as any)
+  const { count: rejectedCount } = await supabase
     .from('reviews')
     .select('*', { count: 'exact', head: true })
     .eq('moderation_status', 'rejected');
 
-  const { count: verifiedCount } = await (supabase as any)
+  const { count: verifiedCount } = await supabase
     .from('reviews')
     .select('*', { count: 'exact', head: true })
     .eq('is_verified_purchase', true);

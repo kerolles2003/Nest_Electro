@@ -42,9 +42,25 @@ export async function createCouponAction(formData: FormData) {
   }
 
   try {
-    const { data, error } = await (supabase as any)
+    // The generated `Insert` type declares optional columns as
+    // `T | null` without `| undefined`, and this app compiles with
+    // `exactOptionalPropertyTypes` — so an absent optional must be
+    // OMITTED, not sent as explicit `undefined` (which is also what the
+    // old `(supabase as any)` cast was hiding).
+    const { data, error } = await supabase
       .from('coupons')
-      .insert({ ...parsed.data, used_count: 0 })
+      .insert({
+        code: parsed.data.code,
+        type: parsed.data.type,
+        value: parsed.data.value,
+        is_active: parsed.data.is_active,
+        used_count: 0,
+        ...(parsed.data.min_order !== undefined ? { min_order: parsed.data.min_order } : {}),
+        ...(parsed.data.max_discount !== undefined ? { max_discount: parsed.data.max_discount } : {}),
+        ...(parsed.data.usage_limit !== undefined ? { usage_limit: parsed.data.usage_limit } : {}),
+        ...(parsed.data.starts_at !== undefined ? { starts_at: parsed.data.starts_at } : {}),
+        ...(parsed.data.expires_at !== undefined ? { expires_at: parsed.data.expires_at } : {}),
+      })
       .select('id')
       .single()
 
@@ -95,9 +111,21 @@ export async function updateCouponAction(formData: FormData) {
   }
 
   try {
-    const { error } = await (supabase as any)
+    // Same `exactOptionalPropertyTypes` rule as the insert above: omit
+    // absent optionals instead of sending explicit `undefined`.
+    const { error } = await supabase
       .from('coupons')
-      .update(parsed.data)
+      .update({
+        code: parsed.data.code,
+        type: parsed.data.type,
+        value: parsed.data.value,
+        is_active: parsed.data.is_active,
+        ...(parsed.data.min_order !== undefined ? { min_order: parsed.data.min_order } : {}),
+        ...(parsed.data.max_discount !== undefined ? { max_discount: parsed.data.max_discount } : {}),
+        ...(parsed.data.usage_limit !== undefined ? { usage_limit: parsed.data.usage_limit } : {}),
+        ...(parsed.data.starts_at !== undefined ? { starts_at: parsed.data.starts_at } : {}),
+        ...(parsed.data.expires_at !== undefined ? { expires_at: parsed.data.expires_at } : {}),
+      })
       .eq('id', id)
 
     if (error) {
@@ -126,7 +154,7 @@ export async function toggleCouponActiveAction(id: string, isActive: boolean) {
   const supabase = await createClient()
 
   try {
-    const { error } = await (supabase as any)
+    const { error } = await supabase
       .from('coupons')
       .update({ is_active: isActive })
       .eq('id', id)
@@ -156,7 +184,7 @@ export async function deleteCouponAction(id: string) {
   const supabase = await createClient()
 
   try {
-    const { error } = await (supabase as any)
+    const { error } = await supabase
       .from('coupons')
       .delete()
       .eq('id', id)

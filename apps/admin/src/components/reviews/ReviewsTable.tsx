@@ -324,7 +324,7 @@ export function ReviewsTable({ reviews, currentPage, totalPages, total, stats }:
                         <StatusBadge status={review.moderation_status ?? 'pending'} />
                       </td>
                       <td className="px-5 py-3 text-right">
-                        <span className="text-[11px] text-muted-foreground">{formatRelativeTime(review.created_at)}</span>
+                        <span className="text-[11px] text-muted-foreground">{review.created_at ? formatRelativeTime(review.created_at) : '—'}</span>
                       </td>
                       <td className="px-5 py-3 text-right">
                         <div className="flex items-center justify-end gap-0.5 opacity-60 group-hover:opacity-100 transition-opacity">

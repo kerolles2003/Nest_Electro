@@ -1143,7 +1143,39 @@ P3 ×3 = 14 findings**.
   schema (or type the two queries' results explicitly), then remove the casts
   one file at a time; longer-term, route coupon/review reads through the API
   like the other admin screens (Phase 8, see F-AD-01).
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE — and the regeneration was NOT needed.
+  The generated `database.ts` already covers `coupons`, `reviews` and
+  `admin_audit_logs` fully; the casts were leftover cruft, and removing
+  them surfaced 5 real errors tsc had been blind to:
+  1. `coupon.actions.ts` insert/update spread zod-parsed optionals as
+     explicit `undefined`, which the generated `Insert`/`Update` types
+     reject under `exactOptionalPropertyTypes` — fixed with conditional
+     spreads that omit absent optionals (same pattern as F-SH-07).
+  2. The legacy `Review` type in `packages/types/src/domain.ts` claimed
+     non-null `is_verified_purchase` / `helpful_count` / `created_at`
+     and an enum `moderation_status`, while the DB Row has all four
+     nullable (and `moderation_status` is untyped text) — widened to
+     match the Row. Writes are still validated against the
+     `ModerationStatus` enum in `review.actions.ts`.
+  3. `ReviewsTable` called `formatRelativeTime(review.created_at)` with
+     a now-honestly-nullable date (`new Date(null)` is epoch 1970 —
+     garbage output) — now renders an em dash for a missing date.
+  4. `log-action.ts` inserted a `user_agent` key the
+     `admin_audit_logs` table does not have, and passed `changes:
+     unknown` where the column wants `Json` — the key is dropped (no
+     caller ever passed it; the insert never runs today — the UUID
+     guard returns early for Mongo admins) and `changes` goes through
+     a JSON round-trip at the single insert site, which drops
+     `undefined` keys and keeps only real JSON data.
+  5. One last `: any` in the coupons page's `reduce` — the query result
+     is typed now, so the annotation is gone.
+  Result: **zero `as any` / `: any` in `apps/admin/src`** (the storefront
+  already had 0). Verified: `pnpm --filter admin type-check` exit 0;
+  `pnpm --filter @nest/types type-check` exit 0; `pnpm --filter admin
+  lint` exit 0, **10 warnings** (baseline 32 → 29 after F-AD-02…F-AD-10 →
+  10 now; the remaining 10 are pre-existing unused imports/vars). The
+  Phase 8 migration (route these screens through the API) is still the
+  long-term fix — see F-AD-01.
 
 ### F-SH-11 — `@supabase/ssr` version split + unused deps (`zod` in storefront, `supabase-js` everywhere, `@nest/*` in admin) (P2)
 

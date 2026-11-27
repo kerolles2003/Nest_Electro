@@ -34,7 +34,7 @@ export async function updateReviewStatusAction(formData: FormData) {
   }
 
   try {
-    const { error } = await (supabase as any)
+    const { error } = await supabase
       .from('reviews')
       .update({ moderation_status: parsed.data.status })
       .eq('id', parsed.data.reviewId)
@@ -65,7 +65,7 @@ export async function deleteReviewAction(reviewId: string) {
   const supabase = await createClient()
 
   try {
-    const { error } = await (supabase as any)
+    const { error } = await supabase
       .from('reviews')
       .delete()
       .eq('id', reviewId)

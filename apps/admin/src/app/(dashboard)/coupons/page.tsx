@@ -50,7 +50,7 @@ export default async function CouponsPage(props: {
   const statusFilter = (sp.status as string) || '';
   const limit = 25;
 
-  let query = (supabase as any)
+  let query = supabase
     .from('coupons')
     .select('*', { count: 'exact' });
 
@@ -87,24 +87,24 @@ export default async function CouponsPage(props: {
   const totalPages = Math.ceil(total / limit);
 
   /* Stats */
-  const { count: totalCount } = await (supabase as any)
+  const { count: totalCount } = await supabase
     .from('coupons')
     .select('*', { count: 'exact', head: true });
 
-  const { count: activeCount } = await (supabase as any)
+  const { count: activeCount } = await supabase
     .from('coupons')
     .select('*', { count: 'exact', head: true })
     .eq('is_active', true);
 
-  const { count: expiredCount } = await (supabase as any)
+  const { count: expiredCount } = await supabase
     .from('coupons')
     .select('*', { count: 'exact', head: true })
     .lt('expires_at', new Date().toISOString());
 
-  const { data: usedData } = await (supabase as any)
+  const { data: usedData } = await supabase
     .from('coupons')
     .select('used_count');
-  const totalUsed = (usedData ?? []).reduce((sum: number, c: any) => sum + (c.used_count ?? 0), 0);
+  const totalUsed = (usedData ?? []).reduce((sum: number, c) => sum + (c.used_count ?? 0), 0);
 
   return (
     <div className="space-y-5">

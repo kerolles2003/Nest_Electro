@@ -8,7 +8,6 @@ export interface AuditLogInsert {
   entityId: string
   changes?: unknown | null
   ipAddress?: string | null
-  userAgent?: string | null
 }
 
 /**
@@ -62,7 +61,6 @@ export async function logAdminAction({
   entityId,
   changes = null,
   ipAddress = null,
-  userAgent = null,
 }: AuditLogInsert) {
   if (!UUID.test(adminId)) {
     if (!brokenTrailReported) {
@@ -82,14 +80,23 @@ export async function logAdminAction({
   const supabase = await createClient()
 
   try {
-    await (supabase as any).from('admin_audit_logs').insert({
+    // `changes` is `unknown` at this boundary (callers pass zod-parsed
+    // objects, plain objects, or null), while the generated `Insert`
+    // type wants `Json`. The round-trip is the honest conversion: it
+    // drops `undefined`-valued keys and keeps only real JSON data, so
+    // what is stored is exactly what the column can hold.
+    await supabase.from('admin_audit_logs').insert({
       admin_id: adminId,
       action,
       entity_type: entityType,
       entity_id: entityId,
-      changes,
+      changes: changes === null || changes === undefined ? null : JSON.parse(JSON.stringify(changes)),
       ip_address: ipAddress,
-      user_agent: userAgent,
+      // No `user_agent`: the `admin_audit_logs` table has no such column
+      // (see the generated `Insert` type) — the old payload sent a key
+      // the table cannot hold, hidden by the `(supabase as any)` cast.
+      // The insert never runs today anyway: the UUID guard above returns
+      // early for Mongo-ObjectId admins.
       created_at: new Date().toISOString(),
     })
   } catch (e) {

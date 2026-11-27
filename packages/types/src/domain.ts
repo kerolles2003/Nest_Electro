@@ -230,10 +230,18 @@ export interface Review {
   rating: number;
   title: string | null;
   comment: string | null;
-  is_verified_purchase: boolean;
-  moderation_status: ModerationStatus;
-  helpful_count: number;
-  created_at: string;
+  // Nullable in the database (`reviews` Row) — the old non-null types
+  // were only compilable because every query site cast the client to
+  // `any`. `null` here means "unset", and every consumer already treats
+  // these as falsy-or-absent at runtime.
+  is_verified_purchase: boolean | null;
+  // The column is untyped text (`string | null` in the generated Row),
+  // not the enum: reads cannot promise a `ModerationStatus`. Writes are
+  // still validated against the enum in `review.actions.ts`, so only
+  // the three known values should ever be stored.
+  moderation_status: string | null;
+  helpful_count: number | null;
+  created_at: string | null;
   images?: ReviewImage[];
   profile?: Pick<Profile, 'full_name' | 'avatar_url'>;
 }
