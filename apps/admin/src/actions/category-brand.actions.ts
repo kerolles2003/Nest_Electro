@@ -4,6 +4,7 @@ import { refresh, revalidatePath } from 'next/cache';
 import { tryApi } from '@/lib/api/client';
 import * as api from '@/lib/api/endpoints';
 import { operatorMessage } from '@/lib/api/errors';
+import { fieldErrorsFrom, orNull } from '@/lib/api/action-utils';
 import { requireAdminActor } from '@/lib/api/identity';
 import type { AdminBrand, AdminCategory } from '@/lib/api/types';
 
@@ -67,26 +68,6 @@ export interface BrandInput {
   descriptionAr: string;
   website: string;
   isActive: boolean;
-}
-
-function orNull(value: string | null | undefined): string | null {
-  const trimmed = value?.trim() ?? '';
-
-  return trimmed === '' ? null : trimmed;
-}
-
-function fieldErrorsFrom(error: {
-  readonly details?: readonly { readonly field?: string | null; readonly message: string }[];
-}): Record<string, string> {
-  const errors: Record<string, string> = {};
-
-  for (const detail of error.details ?? []) {
-    const field = detail.field ?? '';
-
-    if (field !== '' && errors[field] === undefined) errors[field] = detail.message;
-  }
-
-  return errors;
 }
 
 /**

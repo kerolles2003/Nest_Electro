@@ -4,6 +4,7 @@ import { refresh, revalidatePath } from 'next/cache';
 import { tryApi } from '@/lib/api/client';
 import * as api from '@/lib/api/endpoints';
 import { operatorMessage } from '@/lib/api/errors';
+import { fieldErrorsFrom, orNull } from '@/lib/api/action-utils';
 import { requireAdminActor } from '@/lib/api/identity';
 import { toMinor } from '@nest/types';
 import type {
@@ -71,13 +72,6 @@ function toPiastres(egp: string | number | null | undefined): number | null {
   const value = typeof egp === 'number' ? egp : Number.parseFloat(egp);
 
   return Number.isFinite(value) ? toMinor(value) : null;
-}
-
-/** A trimmed string, or `null` — never the empty string, which the API reads as a value. */
-function orNull(value: string | null | undefined): string | null {
-  const trimmed = value?.trim() ?? '';
-
-  return trimmed === '' ? null : trimmed;
 }
 
 /**
@@ -170,25 +164,6 @@ function toWriteBody(input: ProductFormInput, basePrice: number): Omit<CreatePro
     dimensions: hasDimensions ? { length, width, height } : null,
     isFeatured: input.isFeatured,
   };
-}
-
-/**
- * Turns the API's `details[]` into per-field messages the form can mark inputs
- * with, so an operator is told WHICH box is wrong rather than reading a
- * sentence at the top of a long form and hunting for it.
- */
-function fieldErrorsFrom(error: {
-  readonly details?: readonly { readonly field?: string | null; readonly message: string }[];
-}): Record<string, string> {
-  const errors: Record<string, string> = {};
-
-  for (const detail of error.details ?? []) {
-    const field = detail.field ?? '';
-
-    if (field !== '' && errors[field] === undefined) errors[field] = detail.message;
-  }
-
-  return errors;
 }
 
 /**

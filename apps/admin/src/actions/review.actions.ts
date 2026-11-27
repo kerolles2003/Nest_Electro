@@ -30,7 +30,7 @@ export async function updateReviewStatusAction(formData: FormData) {
   const parsed = reviewStatusSchema.safeParse(raw)
   if (!parsed.success) {
     const messages = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join(', ')
-    return { success: false, error: messages }
+    return { ok: false, error: messages }
   }
 
   try {
@@ -40,7 +40,7 @@ export async function updateReviewStatusAction(formData: FormData) {
       .eq('id', parsed.data.reviewId)
 
     if (error) {
-      return { success: false, error: error.message }
+      return { ok: false, error: error.message }
     }
 
     await logAdminAction({
@@ -53,10 +53,10 @@ export async function updateReviewStatusAction(formData: FormData) {
 
     revalidatePath('/reviews')
     logger.info(`Review ${parsed.data.status}: id=${parsed.data.reviewId} by=${admin.id}`)
-    return { success: true }
+    return { ok: true }
   } catch (e) {
     logger.error('updateReviewStatusAction failed', e)
-    return { success: false, error: 'Internal server error' }
+    return { ok: false, error: 'Internal server error' }
   }
 }
 
@@ -71,7 +71,7 @@ export async function deleteReviewAction(reviewId: string) {
       .eq('id', reviewId)
 
     if (error) {
-      return { success: false, error: error.message }
+      return { ok: false, error: error.message }
     }
 
     await logAdminAction({
@@ -83,9 +83,9 @@ export async function deleteReviewAction(reviewId: string) {
 
     revalidatePath('/reviews')
     logger.info(`Review deleted: id=${reviewId} by=${admin.id}`)
-    return { success: true }
+    return { ok: true }
   } catch (e) {
     logger.error('deleteReviewAction failed', e)
-    return { success: false, error: 'Internal server error' }
+    return { ok: false, error: 'Internal server error' }
   }
 }

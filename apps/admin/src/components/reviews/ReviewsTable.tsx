@@ -96,7 +96,7 @@ export function ReviewsTable({ reviews, currentPage, totalPages, total, stats }:
       fd.set('reviewId', reviewId);
       fd.set('status', status);
       const result = await updateReviewStatusAction(fd);
-      if (result.success) {
+      if (result.ok) {
         addToast(`Review ${status}`, 'success');
         router.refresh();
       } else {
@@ -114,7 +114,7 @@ export function ReviewsTable({ reviews, currentPage, totalPages, total, stats }:
     setLoadingId(reviewId);
     try {
       const result = await deleteReviewAction(reviewId);
-      if (result.success) {
+      if (result.ok) {
         addToast('Review deleted', 'success');
         router.refresh();
       } else {

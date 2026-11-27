@@ -38,7 +38,7 @@ export async function createCouponAction(formData: FormData) {
   const parsed = couponSchema.safeParse(raw)
   if (!parsed.success) {
     const messages = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join(', ')
-    return { success: false, error: messages }
+    return { ok: false, error: messages }
   }
 
   try {
@@ -49,7 +49,7 @@ export async function createCouponAction(formData: FormData) {
       .single()
 
     if (error || !data) {
-      return { success: false, error: error?.message ?? 'Failed to create coupon' }
+      return { ok: false, error: error?.message ?? 'Failed to create coupon' }
     }
 
     await logAdminAction({
@@ -62,10 +62,10 @@ export async function createCouponAction(formData: FormData) {
 
     revalidatePath('/coupons')
     logger.info(`Coupon created: id=${data.id} code=${parsed.data.code} by=${admin.id}`)
-    return { success: true, couponId: data.id }
+    return { ok: true, couponId: data.id }
   } catch (e) {
     logger.error('createCouponAction failed', e)
-    return { success: false, error: 'Internal server error' }
+    return { ok: false, error: 'Internal server error' }
   }
 }
 
@@ -74,7 +74,7 @@ export async function updateCouponAction(formData: FormData) {
   const supabase = await createClient()
 
   const id = formData.get('id') as string
-  if (!id) return { success: false, error: 'Coupon ID is required' }
+  if (!id) return { ok: false, error: 'Coupon ID is required' }
 
   const raw = {
     code: (formData.get('code') as string)?.trim().toUpperCase(),
@@ -91,7 +91,7 @@ export async function updateCouponAction(formData: FormData) {
   const parsed = couponSchema.safeParse(raw)
   if (!parsed.success) {
     const messages = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join(', ')
-    return { success: false, error: messages }
+    return { ok: false, error: messages }
   }
 
   try {
@@ -101,7 +101,7 @@ export async function updateCouponAction(formData: FormData) {
       .eq('id', id)
 
     if (error) {
-      return { success: false, error: error.message }
+      return { ok: false, error: error.message }
     }
 
     await logAdminAction({
@@ -114,10 +114,10 @@ export async function updateCouponAction(formData: FormData) {
 
     revalidatePath('/coupons')
     logger.info(`Coupon updated: id=${id} by=${admin.id}`)
-    return { success: true }
+    return { ok: true }
   } catch (e) {
     logger.error('updateCouponAction failed', e)
-    return { success: false, error: 'Internal server error' }
+    return { ok: false, error: 'Internal server error' }
   }
 }
 
@@ -132,7 +132,7 @@ export async function toggleCouponActiveAction(id: string, isActive: boolean) {
       .eq('id', id)
 
     if (error) {
-      return { success: false, error: error.message }
+      return { ok: false, error: error.message }
     }
 
     await logAdminAction({
@@ -144,10 +144,10 @@ export async function toggleCouponActiveAction(id: string, isActive: boolean) {
 
     revalidatePath('/coupons')
     logger.info(`Coupon ${isActive ? 'activated' : 'deactivated'}: id=${id} by=${admin.id}`)
-    return { success: true }
+    return { ok: true }
   } catch (e) {
     logger.error('toggleCouponActiveAction failed', e)
-    return { success: false, error: 'Internal server error' }
+    return { ok: false, error: 'Internal server error' }
   }
 }
 
@@ -162,7 +162,7 @@ export async function deleteCouponAction(id: string) {
       .eq('id', id)
 
     if (error) {
-      return { success: false, error: error.message }
+      return { ok: false, error: error.message }
     }
 
     await logAdminAction({
@@ -174,9 +174,9 @@ export async function deleteCouponAction(id: string) {
 
     revalidatePath('/coupons')
     logger.info(`Coupon deleted: id=${id} by=${admin.id}`)
-    return { success: true }
+    return { ok: true }
   } catch (e) {
     logger.error('deleteCouponAction failed', e)
-    return { success: false, error: 'Internal server error' }
+    return { ok: false, error: 'Internal server error' }
   }
 }

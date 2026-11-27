@@ -144,7 +144,7 @@ export function CouponsTable({ coupons, currentPage, totalPages, total, stats }:
       fd.set('is_active', form.is_active.toString());
 
       const result = await createCouponAction(fd);
-      if (result.success) {
+      if (result.ok) {
         addToast('Coupon created', 'success');
         setShowForm(false);
         setForm({ ...emptyForm });
@@ -175,7 +175,7 @@ export function CouponsTable({ coupons, currentPage, totalPages, total, stats }:
       fd.set('is_active', form.is_active.toString());
 
       const result = await updateCouponAction(fd);
-      if (result.success) {
+      if (result.ok) {
         addToast('Coupon updated', 'success');
         setEditingId(null);
         router.refresh();
@@ -193,7 +193,7 @@ export function CouponsTable({ coupons, currentPage, totalPages, total, stats }:
     setActionId(coupon.id);
     try {
       const result = await toggleCouponActiveAction(coupon.id, !coupon.is_active);
-      if (result.success) {
+      if (result.ok) {
         addToast(`Coupon ${coupon.is_active ? 'deactivated' : 'activated'}`, 'success');
         router.refresh();
       } else {
@@ -211,7 +211,7 @@ export function CouponsTable({ coupons, currentPage, totalPages, total, stats }:
     setActionId(id);
     try {
       const result = await deleteCouponAction(id);
-      if (result.success) {
+      if (result.ok) {
         addToast('Coupon deleted', 'success');
         router.refresh();
       } else {

@@ -598,9 +598,25 @@ P2 ×3, P3 ×1**.
   `Filter`/`ChevronDown`/`Mail`/`Eye` icons, unused `isPending` and
   `clearAllFilters` in CouponsTable — are pre-existing, verified against
   HEAD). Runtime check of the debounced search in the running admin is
-  still to be done when the admin dev server is up. `TableShell`,
-  `fieldErrorsFrom`/`orNull` extraction, and action-result-shape
-  standardisation remain open.
+  still to be done when the admin dev server is up.
+- **Remainder, DONE this session:** `orNull` and `fieldErrorsFrom` —
+  byte-identical in `product.actions.ts` and `category-brand.actions.ts`
+  — now live once in `src/lib/api/action-utils.ts` (a plain module, not
+  a `'use server'` file, so the helpers are not stripped from the client
+  bundle — see `action-state.ts` for why that matters); both action
+  files import them. Action-result shapes are now one shape: the two
+  Supabase-direct modules (`coupon.actions.ts`, `review.actions.ts`)
+  returned `{ success }` while every API-backed action returns `{ ok }`
+  — all their returns are now `{ ok }`, and the six reader sites in
+  `CouponsTable`/`ReviewsTable` read `result.ok` (Zod's `parsed.success`
+  is untouched). Verified: admin type-check exit 0; lint exit 0, 29
+  warnings (unchanged). NOT done: a shared `TableShell` — the five
+  stat-tile arrays differ in labels, filters and counts enough that a
+  shell would be a config object; the debounce hook already removed the
+  copy that actually drifted (F-AD-02). Typed-object inputs: the
+  coupon/review actions still take raw `FormData` (their callers build
+  it); converting them is a separate, mechanical pass left open — the
+  `ok` shape was the drift that mattered.
 
 ### F-AD-08 — `CategoriesManager`/`BrandsManager` near-duplicates; `ProductForm`/`OrderDetail`/`CouponsTable`/`ProductTable` are god components (P2)
 
@@ -618,7 +634,19 @@ P2 ×3, P3 ×1**.
 - **Fix:** extract a generic `TaxonomyManager<T>` (or at least a shared
   `ManagerShell` + `EntityForm`); extract `PaymentVerificationPanel.tsx`,
   `CouponForm.tsx`, and `ProductForm` sections into their own files.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE (panel half + premise corrections).
+  `PaymentVerificationPanel` (212 lines) moved out of `OrderDetail.tsx`
+  (847 → 635 lines) into `components/orders/PaymentVerificationPanel.tsx`
+  with its own imports; `OrderDetail` keeps only the `AdminDialog`-free
+  imports it still uses (`verifyPaymentAction`/`rejectPaymentAction` moved
+  with the panel; `OrderActionResult` stays for `dispatch()`).
+  Premise corrections, verified by grep: `ProductForm`'s `SectionCard` /
+  `FieldLabel` / `FieldError` / `SlugIndicator` / `SlugHint` are already
+  module-level (lines 736+), not trapped inner components — nothing to
+  hoist there. Verified: admin type-check exit 0; lint exit 0, 29
+  warnings (unchanged). Still open: the generic `TaxonomyManager`,
+  `CouponForm` extraction, and the `ProductForm` section split — see
+  the assessment below.
 
 ### F-AD-09 — Product/category/brand/inventory actions have no local validation; one coercion can create a free product (P2)
 
