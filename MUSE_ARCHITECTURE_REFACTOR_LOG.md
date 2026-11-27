@@ -545,7 +545,17 @@ P3 ×3 = 14 findings**.
 - **Fix:** delete the second `BlogPost`/`BlogFilters` block (`:293-317`), add
   a `tsconfig.json` extending the base to `packages/types` (and
   `packages/config`), and add a `type-check` script.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE. Deleted the second `BlogPost`/`BlogFilters`
+  declarations — the merged type equalled the first (wider) declaration
+  exactly, so no consumer's type changed. Added `tsconfig.json` (extends
+  `../../tsconfig.base.json`, `noEmit`) + `"type-check": "tsc --noEmit"` to
+  both `packages/types` and `packages/config`. New gates pass:
+  `pnpm --filter @nest/types type-check` exit 0 and
+  `pnpm --filter @nest/config type-check` exit 0. The config gate surfaced
+  one real error (TS2742: `cspRequest`'s inferred return type was not
+  portable for declaration emit); fixed with an explicit
+  `{ forwarded: Headers; policy: string }` return annotation. Both packages
+  are now type-checked standalone for the first time.
 
 ### F-SH-04 — Two disagreeing `couponSchema`s (shared zod unused; admin re-declares with weaker rules) (P1)
 

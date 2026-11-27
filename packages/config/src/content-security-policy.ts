@@ -39,7 +39,11 @@ export function contentSecurityPolicy(nonce: string, development: boolean, reque
 }
 
 /** Replace client-supplied nonce/CSP values before Next extracts the script nonce. */
-export function cspRequest(headers: Headers, requestUrl: string, development: boolean) {
+export function cspRequest(
+  headers: Headers,
+  requestUrl: string,
+  development: boolean,
+): { forwarded: Headers; policy: string } {
   const nonce = crypto.randomUUID().replaceAll('-', '');
   const policy = contentSecurityPolicy(nonce, development, requestUrl);
   const forwarded = new Headers(headers);

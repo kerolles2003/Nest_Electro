@@ -292,26 +292,3 @@ export interface SearchResult {
   facetCounts: Record<string, FacetCount[]>;
   processingTimeMs: number;
 }
-
-// ---- Blog Domain ----
-export interface BlogPost {
-  id: string;
-  title_en: string;
-  slug: string;
-  excerpt: string | null;
-  content_en: string | null;
-  cover_image: string | null;
-  category: string | null;
-  tags: string[] | null;
-  is_published: boolean | null;
-  published_at: string | null;
-  author_id: string;
-  created_at: string | null;
-  author?: Pick<Profile, 'full_name' | 'avatar_url'>;
-}
-
-export interface BlogFilters {
-  category?: string;
-  tag?: string;
-  search?: string;
-}
