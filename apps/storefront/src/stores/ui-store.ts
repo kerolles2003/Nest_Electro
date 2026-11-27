@@ -18,7 +18,8 @@ interface UIStore {
   toggleTheme: () => void;
 }
 
-function applyTheme(theme: 'light' | 'dark' | 'system') {
+/** Applies a theme choice to the document and persists it. */
+export function applyTheme(theme: 'light' | 'dark' | 'system') {
   if (typeof window === 'undefined') return;
   const root = document.documentElement;
   const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -47,20 +48,28 @@ export const useUIStore = create<UIStore>()((set, get) => ({
     set({ theme });
   },
   toggleTheme: () => {
-    set((s) => {
-      const current = s.theme;
-      const next = current === 'light' ? 'dark' : current === 'dark' ? 'light' : 'dark';
-      applyTheme(next);
-      return { theme: next };
-    });
+    // The DOM side effect lives OUTSIDE the `set()` updater: an updater
+    // must be pure — StrictMode/dev runs it twice, which would apply the
+    // theme twice and read stale state on the second run. `setTheme` already
+    // had this shape; `toggleTheme` did not.
+    const current = get().theme;
+    const next = current === 'light' ? 'dark' : current === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+    set({ theme: next });
   },
 }));
 
-// Initialize theme from localStorage on client side
+// Initialize theme from localStorage on client side. The saved choice is
+// APPLIED, not just stored in state: the old code only did
+// `setState({ theme: saved })`, so a returning dark-mode user got a light
+// page until they toggled — and there was no toggle to press. (The blocking
+// inline script in the root layout already applied it before first paint;
+// this keeps the store in sync with what the page shows.)
 if (typeof window !== 'undefined') {
   try {
     const saved = localStorage.getItem('nest-theme') as 'light' | 'dark' | 'system' | null;
     if (saved) {
+      applyTheme(saved);
       useUIStore.setState({ theme: saved });
     }
   } catch {}

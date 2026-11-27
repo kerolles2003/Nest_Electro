@@ -230,7 +230,23 @@ lines; packages/ui 25 files / 1,756 lines. Next.js 16.2.4, React 19.2.4.
 - **Fix:** wire the toggle into the Navbar; fix init to apply the saved theme
   (blocking inline script in the layout to avoid FOUC, store kept in sync);
   move the DOM side effect out of the `set()` updater.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE. `ui-store.ts`: `toggleTheme` now computes
+  the next theme from `get()`, calls `applyTheme`, then `set()` (the side
+  effect is out of the updater); the module-level init now calls
+  `applyTheme(saved)` as well as `setState`; `applyTheme` is exported. The
+  root layout renders a blocking inline script (CSP-nonce, same pattern as
+  the JSON-LD scripts) that applies the saved/system theme before first
+  paint. `ThemeToggle` is wired into `MainHeader`'s action row, and its
+  icon state is now derived during render (`theme` + a `systemDark` state
+  fed by the media listener) instead of synced by an effect — which also
+  removes its `set-state-in-effect` lint warning; the media-change handler
+  now re-applies the class too, so an OS change while on `system` actually
+  re-themes the page. Verified: `pnpm --filter storefront type-check` exit
+  0; `pnpm --filter storefront lint` exit 0, 14 warnings (baseline 16, no
+  ThemeToggle warning remains). Runtime on the live dev server: home 200,
+  the `nest-theme` script is in the HTML, and the toggle button renders
+  (`aria-label="Toggle theme"`). The dark-primary colour question (cyan vs
+  crimson) is untouched — it is an owner decision under F-SH-09.
 
 ### F-SF-12 — Whole pages/components client for one interactive island (P3)
 

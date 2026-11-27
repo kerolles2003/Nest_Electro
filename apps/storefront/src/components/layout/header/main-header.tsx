@@ -5,6 +5,7 @@ import { CartButton } from '@/components/CartButton';
 import { UserMenu } from '@/components/UserMenu';
 import { MobileMenu } from './mobile-menu';
 import { WishlistButton } from '@/components/WishlistButton';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { Category } from '@nest/types';
 
 interface MainHeaderProps {
@@ -39,6 +40,7 @@ export function MainHeader({ categories }: MainHeaderProps) {
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
+          <ThemeToggle />
           <WishlistButton />
           <UserMenu />
           <div className="w-px h-7 bg-white/10 mx-1 hidden sm:block" />

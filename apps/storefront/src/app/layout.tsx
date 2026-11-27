@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Albert_Sans, Urbanist } from "next/font/google";
+import { headers } from "next/headers";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { CartDrawer } from "@/components/CartDrawer";
@@ -44,6 +45,9 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const viewer = await readViewer();
+  // The CSP nonce for the blocking theme script below (same pattern as the
+  // JSON-LD scripts on the product/blog pages).
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
 
   return (
     <html
@@ -54,6 +58,22 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <body suppressHydrationWarning className="min-h-screen bg-background text-foreground font-sans transition-colors duration-200">
+        {/*
+         * Apply the saved/system theme BEFORE first paint, so a dark-mode
+         * user never flashes the light theme. This must be an inline script
+         * (not a hydration effect): the store's module-level init runs after
+         * hydration, which is too late. It mirrors `applyTheme` in
+         * `stores/ui-store.ts` exactly — `dark` when the saved choice is
+         * `dark`, or when the choice is `system`/unset and the OS prefers
+         * dark. The `nonce` keeps it inside the CSP (`script-src` requires
+         * one for any inline script).
+         */}
+        <script
+          nonce={nonce}
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem('nest-theme');var d=t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();`,
+          }}
+        />
         <ToastProvider>
           <NuqsAdapter>
             <SiteProviders viewer={viewer}>

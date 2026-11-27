@@ -1,27 +1,30 @@
 'use client';
 
 import { Sun, Moon } from 'lucide-react';
-import { useUIStore } from '@/stores/ui-store';
+import { applyTheme, useUIStore } from '@/stores/ui-store';
 import { useEffect, useState } from 'react';
 
 export function ThemeToggle() {
   const { theme, toggleTheme } = useUIStore();
-  const [isDark, setIsDark] = useState(() => {
+  // The OS preference, tracked only so the icon can render it while the
+  // choice is `system`. Derived during render from `theme` + this state —
+  // no effect syncs one piece of state from another (that was the
+  // `set-state-in-effect` warning here).
+  const [systemDark, setSystemDark] = useState(() => {
     if (typeof window === 'undefined') return false;
-    if (theme === 'dark') return true;
-    if (theme === 'light') return false;
     return window.matchMedia('(prefers-color-scheme: dark)').matches;
   });
-
-  useEffect(() => {
-    if (theme === 'dark') setIsDark(true);
-    else if (theme === 'light') setIsDark(false);
-  }, [theme]);
+  const isDark = theme === 'dark' ? true : theme === 'light' ? false : systemDark;
 
   useEffect(() => {
     if (theme !== 'system') return;
     const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const handler = () => setIsDark(media.matches);
+    const handler = () => {
+      setSystemDark(media.matches);
+      // The icon is not the theme: a system change while mounted must also
+      // re-apply the `dark` class, or the page stays on the old scheme.
+      applyTheme('system');
+    };
     media.addEventListener('change', handler);
     return () => media.removeEventListener('change', handler);
   }, [theme]);
