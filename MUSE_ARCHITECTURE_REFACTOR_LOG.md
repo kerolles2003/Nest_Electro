@@ -476,7 +476,24 @@ P2 ×3, P3 ×1**.
   `ProductImageManager`/`ProductSpecsEditor` with stable callbacks
   (`useCallback`), and/or split the form state per section. Measure before
   and after; do not memoize blindly.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE (measured subset — the two editors).
+  `ProductImageManager` and `ProductSpecsEditor` are now `memo()`-wrapped;
+  `ProductForm`'s `set` helper is a `useCallback` (it only closes over the
+  stable `setForm`) and the specs editor receives a stable `onSpecsChange`
+  instead of an inline arrow. The props were verified stable across text
+  keystrokes by construction: `product` is the same page prop, `form.specs`
+  keeps its array reference under `setForm`'s spread (only the changed field
+  is replaced), and the callbacks are now stable. Measured for real with a
+  temporary render-count probe (Playwright, headless Chromium, logged in
+  as the dev admin, first product's edit page, 5 characters typed into the
+  English name field; probe removed afterwards, diff verified identical
+  to the memo patch): BEFORE 2 → 12 renders per editor (+10, i.e. 2 per
+  keystroke); AFTER 2 → 2 (+0). Verified: `pnpm --filter admin
+  type-check` exit 0; lint exit 0, 29 warnings (unchanged). NOT done:
+  splitting `ProductForm`'s single-object state per section or extracting
+  memoized section components — the editors were the measured hot spot
+  and the form's own re-render per keystroke is the correct behaviour for
+  a controlled form; see F-AD-08 for the remaining god-component split.
 
 ### F-AD-07 — Same search/filter/pagination/stat-tile skeleton copy-pasted across 7 tables (P2)
 

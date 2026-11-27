@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useTransition } from 'react';
+import { useCallback, useState, useEffect, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useToast } from '@nest/ui';
@@ -138,9 +138,21 @@ export function ProductForm({ mode, categories, brands, product }: ProductFormPr
   const [isSaving, startSaving] = useTransition();
   const [isPublishing, startPublishing] = useTransition();
 
-  const set = <K extends keyof ProductFormInput>(key: K, value: ProductFormInput[K]) => {
+  /*
+   * Stable across renders: it only closes over `setForm`, which React
+   * guarantees stable. That stability is what the memoized editors depend
+   * on — `ProductSpecsEditor` receives its `onChange` from here, and an
+   * inline arrow would be a new reference on every keystroke and defeat
+   * its `memo` entirely.
+   */
+  const set = useCallback(<K extends keyof ProductFormInput>(key: K, value: ProductFormInput[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
-  };
+  }, []);
+
+  const onSpecsChange = useCallback(
+    (specs: ProductFormInput['specs']) => set('specs', specs),
+    [set],
+  );
 
   /*
    * The slug follows the name until somebody edits the slug — and it is derived
@@ -413,7 +425,7 @@ export function ProductForm({ mode, categories, brands, product }: ProductFormPr
         </SectionCard>
 
         <SectionCard title="Specifications" icon={Tag}>
-          <ProductSpecsEditor specs={form.specs} onChange={(specs) => set('specs', specs)} />
+          <ProductSpecsEditor specs={form.specs} onChange={onSpecsChange} />
         </SectionCard>
 
         {mode === 'edit' && product !== undefined ? (

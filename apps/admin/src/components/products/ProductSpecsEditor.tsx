@@ -1,5 +1,6 @@
 'use client';
 
+import { memo } from 'react';
 import { Plus, Trash2, GripVertical } from 'lucide-react';
 
 /**
@@ -58,7 +59,15 @@ function toKey(label: string): string {
     .replace(/^-|-$/g, '');
 }
 
-export function ProductSpecsEditor({
+/**
+ * Memoized with the image manager, for the same reason: the form re-renders
+ * on every keystroke, and this editor's props are `specs` (the same array
+ * reference until the specs themselves change — `setForm` spreads the form
+ * object but keeps nested references) and a stable `onChange` from the
+ * form. An inline `onChange` would defeat the memo, so the form passes a
+ * `useCallback` (see `ProductForm`).
+ */
+export const ProductSpecsEditor = memo(function ProductSpecsEditor({
   specs,
   onChange,
 }: {
@@ -219,4 +228,4 @@ export function ProductSpecsEditor({
       </p>
     </div>
   );
-}
+});
