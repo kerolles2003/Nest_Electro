@@ -49,7 +49,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const addToast = React.useCallback(
     (title: string, type: Toast["type"], message?: string) => {
       const id = crypto.randomUUID()
-      setToasts((prev) => [...prev, { id, title, message, type }])
+      // Under exactOptionalPropertyTypes an explicit `message: undefined`
+      // is not assignable to `Toast`; omit the key when there is no message.
+      const toast: Toast =
+        message !== undefined ? { id, title, message, type } : { id, title, type }
+      setToasts((prev) => [...prev, toast])
       setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== id))
       }, 4000)

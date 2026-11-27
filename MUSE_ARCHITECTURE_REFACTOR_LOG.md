@@ -51,10 +51,19 @@ lines; packages/ui 25 files / 1,756 lines. Next.js 16.2.4, React 19.2.4.
 - **Why it matters:** the shared design-system package does not typecheck on
   its own; every consumer inherits the lie that these props accept
   `undefined`. It also blocks adding a ui typecheck gate.
-- **Fix:** (pending)
-- **Tests / verification:** (pending)
-
-### F-SF-01 — Dead Supabase wishlist actions (P0, storefront audit)
+- **Fix:** `dropdown-menu.tsx` now omits the `checked` prop entirely when it
+  is `undefined` (conditional spread) instead of passing an explicit
+  `undefined`; `toast.tsx` builds the `Toast` literal with the `message` key
+  omitted when there is no message. Also deleted `packages/ui/src/use-toast.ts`:
+  a second, shadcn-style `useToast` that was imported nowhere (not in the
+  barrel, not by either app), duplicated the `useToast` exported from
+  `toast.tsx` with different behaviour (throw vs SSR dummy), and broke the
+  standalone typecheck (TS4058: its return type named the unexported
+  `ToastContextValue`).
+- **Tests / verification:** `pnpm --filter @nest/ui exec tsc --noEmit` now
+  exits 0 (was exit 2 with 3 errors: the two `exactOptionalPropertyTypes`
+  errors plus TS4058). Storefront + admin typechecks re-run after the change
+  in the verification pass.
 
 - **File:** `apps/storefront/src/actions/wishlist.actions.ts` (whole file).
 - **Problem:** talks to Supabase (`supabase.auth.getUser()`,
