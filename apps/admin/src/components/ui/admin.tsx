@@ -30,15 +30,25 @@ export function SectionHeader({
   title,
   description,
   action,
+  level = 2,
 }: {
   title: ReactNode;
   description?: ReactNode;
   action?: ReactNode;
+  /**
+   * The heading level. Page sections sit under the page's `<h1>` and are
+   * `<h2>`; a header inside a card (`ChartContainer`) is one level deeper
+   * and is `<h3>`. One component served both with a hard-coded `<h2>`,
+   * which put an `<h2>` inside a card under a section that may itself be
+   * an `<h2>`.
+   */
+  level?: 2 | 3;
 }) {
+  const Tag = level === 3 ? 'h3' : 'h2';
   return (
     <div className="admin-section-header">
       <div className="min-w-0">
-        <h2>{title}</h2>
+        <Tag>{title}</Tag>
         {description && <p>{description}</p>}
       </div>
       {action && <div className="shrink-0">{action}</div>}
@@ -162,7 +172,7 @@ export function ChartContainer({
 }) {
   return (
     <AdminCard>
-      <SectionHeader title={title} description={description} action={action} />
+      <SectionHeader title={title} description={description} action={action} level={3} />
       {children}
     </AdminCard>
   );

@@ -877,7 +877,17 @@ P3 ×3 = 14 findings**.
   (adding a `level?`/`as?` prop like `ProductCard.titleAs`); change the
   shared one to render `<h2>` by default with an `as` prop, and give
   `CardTitle` the same prop.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE, with the direction reversed. The shared
+  `SectionHeader` was deleted under F-SH-06 (zero importers — the admin
+  never used it), so the admin-local one is now the only `SectionHeader`
+  and the name collision is gone with it. Its heading level was the real
+  remaining issue: it hard-coded `<h2>`, but `ChartContainer` renders it
+  inside an `AdminCard`, where the level should be `<h3>` (the page's
+  `<h1>` → section `<h2>` → card `<h3>` chain, matching `CardTitle`'s
+  `<h3>`). Added a `level?: 2 | 3` prop (default 2); `ChartContainer`
+  now passes `level={3}`. The dashboard page's four section uses keep
+  the default `<h2>`. Verified: `pnpm --filter admin type-check` exit
+  0; `pnpm --filter admin lint` exit 0, 29 warnings (unchanged).
 
 ### F-SH-13 — `useToast` exists twice with different failure semantics; `Toast` has no `warning` (P3)
 
