@@ -66,9 +66,14 @@ export default async function BlogPage(
 
   const page = parsedParams.page;
   const limit = 9;
-  const result = await blogService.listPosts(filters, limit, page);
-  const categories = await blogService.getAllCategories();
-  const tags = await blogService.getAllTags();
+  // The list, the category filter options and the tag filter options are
+  // independent queries — run them concurrently instead of three sequential
+  // round-trips before first paint.
+  const [result, categories, tags] = await Promise.all([
+    blogService.listPosts(filters, limit, page),
+    blogService.getAllCategories(),
+    blogService.getAllTags(),
+  ]);
 
   const totalPages = Math.max(result.totalPages, 1);
   const currentParams: Record<string, string | null | undefined> = {

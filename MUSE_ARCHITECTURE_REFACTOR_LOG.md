@@ -114,7 +114,11 @@ lines; packages/ui 25 files / 1,756 lines. Next.js 16.2.4, React 19.2.4.
   with no `React.cache()` — 2× `GET /products/:slug` per view.
 - **Fix:** wrap the API `getProduct` call in `cache()` and call it from both
   places.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE. `findProduct` in
+  `apps/storefront/src/app/products/[slug]/page.tsx` is now `cache(async
+  (slug) => …)`; `generateMetadata` and the page share one `GET
+  /products/:slug` per view. Verified: `pnpm --filter storefront type-check`
+  exit 0.
 
 ### F-SF-05 — Cart fetched client-side after hydration; /cart and /wishlist render empty shells (P1)
 
@@ -147,7 +151,16 @@ lines; packages/ui 25 files / 1,756 lines. Next.js 16.2.4, React 19.2.4.
   products with `force-dynamic`.
 - **Fix:** join payment methods into the first `Promise.all`; `Promise.all`
   the blog queries; concurrent small batches + revalidate for the sitemap.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE. Checkout starts the quote and the
+  payment-methods fetch before awaiting either (failure semantics preserved:
+  `tryApi` never throws, so the COD-only degradation and the quote-error
+  shell are unchanged). Blog runs `listPosts` + `getAllCategories` +
+  `getAllTags` in one `Promise.all`. Sitemap fetches page 1, then the
+  remaining pages in concurrent batches of 5 using `meta.totalPages`
+  (capped at `MAX_PRODUCTS`), instead of one sequential round-trip per page.
+  The sitemap stays `force-dynamic` (a product publish must reflect
+  immediately); the batching alone removes the sequential latency. Verified:
+  `pnpm --filter storefront type-check` exit 0.
 
 ### F-SF-08 — Duplicated SearchBars, cart-line renderers, product rails (P2)
 

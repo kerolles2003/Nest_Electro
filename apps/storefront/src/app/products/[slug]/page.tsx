@@ -1,4 +1,5 @@
 import { serializeJsonLd } from '@/lib/safe-content';
+import { cache } from 'react';
 import { headers } from 'next/headers';
 import * as api from "@/lib/api/endpoints"
 import { ApiError } from "@/lib/api/errors"
@@ -92,15 +93,20 @@ function formatPrice(price: number) {
  * API renders an error rather than a convincing "this product does not exist".
  * Inactive and soft-deleted products answer 404 too — identical to a slug that
  * never existed, so an id can never become an existence oracle.
+ *
+ * Wrapped in React `cache()`: `generateMetadata` and the page both resolve the
+ * same slug in the same render pass, and without dedup that is 2×
+ * `GET /products/:slug` per view. The cache is per-request, so a later
+ * navigation re-fetches.
  */
-async function findProduct(slug: string): Promise<ProductDetail | null> {
+const findProduct = cache(async (slug: string): Promise<ProductDetail | null> => {
   try {
     return (await api.getProduct(slug)).data
   } catch (error) {
     if (error instanceof ApiError && error.code === 'PRODUCT_NOT_FOUND') return null
     throw error
   }
-}
+})
 
 export async function generateMetadata(
   props: { params: Promise<{ slug: string }> }
