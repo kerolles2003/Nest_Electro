@@ -1,4 +1,5 @@
 import type { Brand as LegacyBrand, Category as LegacyCategory } from '@nest/types';
+import { toMajor } from '@nest/types';
 import { imageUrl } from '../images';
 import type { Brand, Category, CategoryTreeNode, ProductDetail, ProductListItem } from './types';
 
@@ -151,17 +152,18 @@ export function toProductCard(product: ProductListItem): ProductCardModel {
     imageUrl: imageUrl(product.primaryImage, 'thumbnail'),
 
     /*
-     * MAJOR units, because that is what the card's own `formatPrice` expects.
+     * MAJOR units, because that is what the card's formatter expects.
      *
      * The API is authoritative in minor units and this is the only place the
-     * conversion happens. It is a display conversion at the very edge of the
-     * system, not arithmetic: nothing is added, compared or totalled here, and
-     * every amount a customer is asked to PAY still comes from the server as a
+     * conversion happens, via the shared `toMajor` (@nest/types). It is a
+     * display conversion at the very edge of the system, not arithmetic:
+     * nothing is added, compared or totalled here, and every amount a
+     * customer is asked to PAY still comes from the server as a
      * pre-formatted string (MONEY-MODEL.md — "never do money arithmetic on the
      * client").
      */
-    basePrice: product.pricing.basePrice.amount / 100,
-    salePrice: product.pricing.salePrice === null ? null : product.pricing.salePrice.amount / 100,
+    basePrice: toMajor(product.pricing.basePrice.amount),
+    salePrice: product.pricing.salePrice === null ? null : toMajor(product.pricing.salePrice.amount),
 
     /*
      * Passed through, NOT divided.

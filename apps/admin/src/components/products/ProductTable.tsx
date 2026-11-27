@@ -9,6 +9,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Pagination, useToast } from '@nest/ui';
+import { formatMoneyMinor } from '@nest/types';
 import {
   publishProductAction,
   unpublishProductAction,
@@ -69,12 +70,9 @@ const SORT_LABELS: Record<AdminProductSort, string> = {
   stock_asc: 'Stock low to high',
 };
 
-/** Minor units → the string a person reads. Divided at the boundary, never before. */
+/** Minor units → the string a person reads. Shared (@nest/types); whole-pound prices render without decimals, matching the storefront. */
 function money(minor: number): string {
-  return `${(minor / 100).toLocaleString('en-EG', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })} EGP`;
+  return `${formatMoneyMinor(minor)} EGP`;
 }
 
 export function ProductTable({

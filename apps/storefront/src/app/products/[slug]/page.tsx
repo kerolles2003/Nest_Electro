@@ -15,6 +15,7 @@ import { AddToCartButton } from "@/components/AddToCartButton"
 import { WishlistButton } from "@/components/WishlistButton"
 import { generateProductJsonLd, generateBreadcrumbJsonLd } from "@/lib/json-ld"
 import { SITE_URL } from "@nest/config/constants"
+import { formatMoneyMajor } from "@nest/types"
 import type { ProductDetail } from "@/lib/api/types"
 
 export const dynamic = "force-dynamic"
@@ -50,25 +51,12 @@ export const dynamic = "force-dynamic"
 /**
  * The number only. The currency is rendered separately, smaller, beside it.
  *
- * ## It printed the currency twice
- *
- * This used to return `EGP 280`, and every call site then appended its own
- * `EGP` — so the most important line on the product page read **"EGP 280 EGP"**,
- * and the struck-through original read "EGP 325 EGP". Returning digits matches
- * `packages/ui/src/product-card.tsx`, which is where the same price appears on
- * the way to this page.
- *
- * ## And it rounded the piastres away
- *
- * It was also `Math.round`, so a product priced at 14999 piastres — 149.99 EGP,
- * the commonest shape a price takes — was shown as **150 EGP**, a pound more
- * than the customer would be charged. The cart, the checkout quote and the
- * order confirmation all use the server's `Money.formatted` and would each have
- * said 149.99, so the product page was the one screen disagreeing with the rest
- * of the system about the price of the thing being sold.
- *
- * Fractions appear only when there are any: whole-pound prices, which most of
- * this catalogue uses, still render as `280` and not `280.00`.
+ * Prices are formatted by the shared `formatMoneyMajor` (@nest/types).
+ * This used to be a local `Math.round`, so a product priced at 14999
+ * piastres — 149.99 EGP — showed as **150 EGP** here while the cart, the
+ * checkout quote and the order confirmation all said 149.99; the shared
+ * card had the same bug. Fractions appear only when there are any:
+ * whole-pound prices still render as `280` and not `280.00`.
  *
  * ## What this still is not
  *
@@ -79,12 +67,6 @@ export const dynamic = "force-dynamic"
  * means giving up the design where the amount is large and the currency small
  * beside it, which is a design decision and not this pass's to take.
  */
-function formatPrice(price: number) {
-  return price.toLocaleString('en-EG', {
-    minimumFractionDigits: Number.isInteger(price) ? 0 : 2,
-    maximumFractionDigits: 2,
-  })
-}
 
 /**
  * The product, or `null` when the API says there is no such slug.
@@ -371,15 +353,15 @@ export default async function ProductDetailPage(props: { params: Promise<{ slug:
             {product.salePrice ? (
               <div className="flex items-end gap-3 flex-wrap">
                 <span className="text-4xl lg:text-5xl font-black text-primary leading-none tracking-tight">
-                  {formatPrice(product.salePrice)} <span className="text-xl font-bold">EGP</span>
+                  {formatMoneyMajor(product.salePrice)} <span className="text-xl font-bold">EGP</span>
                 </span>
                 <span className="text-lg font-medium text-foreground-subtle line-through leading-relaxed mb-1">
-                  {formatPrice(product.basePrice)} EGP
+                  {formatMoneyMajor(product.basePrice)} EGP
                 </span>
               </div>
             ) : (
               <span className="text-4xl lg:text-5xl font-black text-foreground leading-none tracking-tight">
-                {formatPrice(product.basePrice)} <span className="text-xl font-bold">EGP</span>
+                {formatMoneyMajor(product.basePrice)} <span className="text-xl font-bold">EGP</span>
               </span>
             )}
             

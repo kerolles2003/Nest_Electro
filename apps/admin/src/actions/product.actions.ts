@@ -5,6 +5,7 @@ import { tryApi } from '@/lib/api/client';
 import * as api from '@/lib/api/endpoints';
 import { operatorMessage } from '@/lib/api/errors';
 import { requireAdminActor } from '@/lib/api/identity';
+import { toMinor } from '@nest/types';
 import type {
   AdminProduct,
   CreateProductBody,
@@ -59,18 +60,18 @@ export interface ProductActionResult {
 /**
  * EGP as a person types it → piastres as the API stores it.
  *
- * `Math.round` rather than truncation: 12.345 typed into a price box is a
- * typo, not an instruction to drop a third of a piastre, and rounding to the
- * nearest minor unit is the behaviour that surprises nobody. A blank field is
- * `null`, which is how a sale is ended and a cost price cleared — distinct from
- * zero, which would be a claim that the thing is free.
+ * Rounding is the shared `toMinor` (@nest/types): 12.345 typed into a price
+ * box is a typo, not an instruction to drop a third of a piastre, and
+ * rounding to the nearest minor unit is the behaviour that surprises nobody.
+ * A blank field is `null`, which is how a sale is ended and a cost price
+ * cleared — distinct from zero, which would be a claim that the thing is free.
  */
 function toPiastres(egp: string | number | null | undefined): number | null {
   if (egp === null || egp === undefined || egp === '') return null;
 
   const value = typeof egp === 'number' ? egp : Number.parseFloat(egp);
 
-  return Number.isFinite(value) ? Math.round(value * 100) : null;
+  return Number.isFinite(value) ? toMinor(value) : null;
 }
 
 /** A trimmed string, or `null` — never the empty string, which the API reads as a value. */

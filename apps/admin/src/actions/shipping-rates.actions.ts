@@ -5,6 +5,7 @@ import { tryApi } from '@/lib/api/client';
 import * as api from '@/lib/api/endpoints';
 import { operatorMessage } from '@/lib/api/errors';
 import { requireAdminActor } from '@/lib/api/identity';
+import { toMinor } from '@nest/types';
 import type { AdminShippingRate } from '@/lib/api/types';
 
 export interface ShippingRateActionResult {
@@ -19,8 +20,9 @@ export async function updateShippingRateAction(
 ): Promise<ShippingRateActionResult> {
   await requireAdminActor();
 
-  // Convert EGP (major unit) to piastres (minor units: integer)
-  const feeMinor = Math.round(feeInEgp * 100);
+  // Convert EGP (major unit) to piastres (minor units: integer) via the
+  // shared `toMinor` (@nest/types).
+  const feeMinor = toMinor(feeInEgp);
   if (feeMinor < 0 || isNaN(feeMinor)) {
     return { ok: false, error: 'Fee must be a non-negative number' };
   }

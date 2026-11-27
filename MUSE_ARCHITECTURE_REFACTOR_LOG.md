@@ -630,7 +630,19 @@ P3 ×3 = 14 findings**.
 - **Fix:** one `formatMoney(money: Money)` (+ `toMajor(minor)`) in `@nest/ui`
   or `@nest/types`; make `ProductCard` use it and delete its local
   `formatPrice`.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE. New `packages/types/src/money.ts`
+  (exported from the `@nest/types` barrel — domain-owned, so every layer
+  can import it without inversion): `formatMoneyMajor` / `formatMoneyMinor`
+  (fractions only when there are any; `en-EG`), `toMajor`, `toMinor`
+  (rounds, not truncates). Consumers switched: `packages/ui`
+  `ProductCard` (its `Math.round` bug is gone — 149.99 no longer shows as
+  150), the storefront product page, the admin `ProductTable` `money()`
+  (now "280 EGP" instead of "280.00 EGP", matching the storefront rule),
+  `view-model.ts` (`toMajor`), admin `product.actions.ts` `toPiastres` and
+  `shipping-rates.actions.ts` (both now use `toMinor`). Verified: typechecks
+  exit 0 for `@nest/types`, `@nest/ui`, storefront, admin. Runtime against
+  the live demo: screwdriver page renders `380` (not `380.00`); the
+  1.50 EGP capacitor renders `1.50` (the old card showed `2`).
 
 ### F-SH-06 — ~35 of ~65 `ui` exports are dead; the barrel ships an unused shadcn starter (P1)
 
