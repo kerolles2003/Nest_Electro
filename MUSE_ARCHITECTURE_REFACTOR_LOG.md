@@ -727,7 +727,21 @@ P3 ×3 = 14 findings**.
   `ui/experimental` folder) and remove them from `index.ts`; keep the 10
   actually-used components. Verify zero importers first; re-run typecheck +
   builds after.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE (module-deletion half). Word-boundary
+  grep over `apps/` + `packages/ui/src` for every exported name
+  (`Breadcrumb*`, `Tabs*`, `Table*`, `Separator`, `Label`, `Textarea`,
+  `Select`, `SectionHeader`, `ProductGrid`) found zero real importers —
+  the hits were `{/* Table */}` comments, `aria-label="Breadcrumb"`,
+  Radix's `DropdownMenuPrimitive.Separator/Label`, UI strings like
+  "Select Category", and the ADMIN-LOCAL `SectionHeader`
+  (`@/components/ui/admin`, a different component — see F-SH-12).
+  Deleted the 9 modules (`git rm`) and their 9 barrel lines; the barrel
+  now exports 14 modules. Verified: `pnpm --filter @nest/ui exec tsc
+  --noEmit` exit 0, storefront type-check exit 0, admin type-check exit
+  0. Remaining dead exports inside the KEPT modules (`buttonVariants`,
+  `badgeVariants`, `DialogHeader/Footer`, most `DropdownMenu*` parts,
+  `ToastContext`) were not deleted — they are exported names of live
+  modules, and removing them is a separate, smaller pass.
 
 ### F-SH-07 — Apps don't extend `tsconfig.base.json`; `packages/types`/`config` have no tsconfig at all (P1)
 
