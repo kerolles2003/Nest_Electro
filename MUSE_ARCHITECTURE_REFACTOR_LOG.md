@@ -775,4 +775,11 @@ P3 ×3 = 14 findings**.
   also undiscoverable (it's not in `lib/api/types.ts` next to `AuthUser`).
 - **Fix:** move `Viewer` into `apps/storefront/src/lib/api/types.ts` and
   import it from there in both files.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE. `Viewer` now lives in
+  `apps/storefront/src/lib/api/types.ts:71` (next to `AuthUser`), using the
+  shared `Role` union instead of re-declaring
+  `'CUSTOMER'|'ADMIN'|'SUPER_ADMIN'` inline; `viewer.ts` and
+  `SiteProviders.tsx` both import it as a type from there, and no `lib/`
+  file imports from a components module anymore. Verified: `pnpm --filter
+  storefront type-check` exit 0; grep confirms a single `Viewer`
+  declaration.

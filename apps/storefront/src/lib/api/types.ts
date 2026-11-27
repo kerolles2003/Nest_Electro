@@ -56,6 +56,27 @@ export interface AuthUser {
   createdAt: string;
 }
 
+/**
+ * Who is looking at the page, as the server resolves them for the client.
+ *
+ * The wire shape of `AuthUser` plus the server-derived `initials`, and
+ * nothing the API does not already return — the client never fetches this
+ * itself (the session lives in an httpOnly cookie). Lives here, next to
+ * `AuthUser`, rather than in `components/providers/SiteProviders`: the
+ * server-only `lib/api/viewer.ts` used to import the type from that client
+ * component, a layer inversion (a `lib/api` module depending on a components
+ * module) that the next runtime import along the same path would have turned
+ * into a real cycle.
+ */
+export interface Viewer {
+  readonly id: string;
+  readonly email: string;
+  readonly fullName: string;
+  readonly role: Role;
+  /** Up to two letters for the avatar. Derived server-side so it cannot differ per render. */
+  readonly initials: string;
+}
+
 /** The access token lives 15 minutes; the refresh token rotates on every use. */
 export interface SessionTokens {
   accessToken: string;

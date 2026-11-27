@@ -6,7 +6,7 @@ import { tryApi } from '@/lib/api/client';
 import * as api from '@/lib/api/endpoints';
 import { PATH_HEADER, renewalUrl, safeNextPath } from '@/lib/api/renewal';
 import { readSession, renewalWasJustAttempted } from '@/lib/api/session';
-import type { Viewer } from '@/components/providers/SiteProviders';
+import type { Viewer } from '@/lib/api/types';
 
 /**
  * Resolves who is signed in, for a server component to hand to the client.
