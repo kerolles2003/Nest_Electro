@@ -70,7 +70,9 @@ export async function logAdminAction({
           '(Mongo ObjectId) and admin_audit_logs.admin_id has a foreign key to Supabase ' +
           'profiles.id. Every write would violate it. Order lifecycle actions are unaffected — ' +
           'the API records their actor on the order itself. Replacing this trail is Phase 7.',
-        { action, entityType },
+        // Attributable: the acting admin's id is in the log even though
+        // the trail itself cannot hold it (F-AD-01).
+        { action, entityType, adminId },
       )
     }
 

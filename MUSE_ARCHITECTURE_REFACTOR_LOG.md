@@ -465,7 +465,21 @@ P2 ×3, P3 ×1**.
   this mission: make the audit skip loud and attributable (see
   implementation notes in the commit); record the migration as a deferred
   owner decision. Do NOT silently keep implying these actions are audited.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE (frontend-only part). The skip was already
+  loud (one warning per process, naming the reason); it is now
+  attributable too — the warning context carries the acting admin's id
+  (`{ action, entityType, adminId }`). The migration path is recorded in
+  deferred decision **D-08**, extended with the security detail: the
+  anon-key bypass (RLS as the only boundary), the unaudited destructive
+  writes, the hard deletes behind a native `confirm()`, and the
+  step-by-step migration (API models → `RolesGuard` endpoints → API
+  audit → point the screens at the API → delete the Supabase-direct
+  actions). What this mission could fix from the frontend is done:
+  the queries are now fully typed (F-SH-10 — the casts that hid the
+  untyped queries are gone) and the revalidation is real (F-AD-02).
+  The remaining risk is backend-shaped and cannot be fixed here.
+  Verified: `pnpm --filter admin type-check` exit 0; lint exit 0, 10
+  warnings (unchanged).
 
 ### F-AD-02 — Dead `revalidatePath('/admin/coupons')` / `('/admin/reviews')`; UI papers over it with local state + full reloads (P0)
 
@@ -1122,7 +1136,18 @@ P3 ×3 = 14 findings**.
   add the same `.dark` block to the admin (or explicitly record "admin is
   light-only"). The dark-primary choice is an owner decision; the toast-token
   fix and the no-flash init (see F-SF-11) are safe now.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE (engineering half). The toast-token fix
+  and the no-flash init both landed under F-SF-11 / F-SH-13 (commit
+  ed86f27): the toast uses `bg-background text-foreground` theme tokens
+  instead of hard-coded white/`#1a1a2e`, and the root layout renders a
+  blocking inline script that applies the saved/system theme before
+  first paint. What remains is genuinely the owner's call, recorded as
+  deferred decision **D-13**: (1) dark primary — keep crimson (one brand
+  colour) or keep the cyan switch (a deliberate second accent, needs
+  documenting); (2) admin dark mode, or an explicit "admin is
+  light-only". The `#EABE12` hard-coded stars in `product-card.tsx:46`
+  are untouched — they are a fixed gold star colour, not a theme token,
+  and read fine on both themes.
 
 ### F-SH-10 — Admin's Supabase escape hatches: 20 `any`s, all `(supabase as any)` (P2)
 

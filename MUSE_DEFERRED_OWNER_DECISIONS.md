@@ -80,6 +80,23 @@ Last updated: 2026-11-22 (autonomous hardening mission).
 - **Safest temporary behavior:** Pages render honestly (crash fixed in session 8); no backend invented.
 - **Work that continues:** Everything in commerce scope.
 - **Blocks:** Production completeness for those two features only.
+- **Frontend audit note (F-AD-01, P0 — 2026-11-27):** the migration is also a
+  security fix, not just a feature: until it lands, (a) all coupon/review
+  reads and writes go through the anon-key Supabase client, so Row-Level
+  Security is the only authorization boundary — the API's `RolesGuard`
+  never sees them; (b) `logAdminAction()` refuses every write for API
+  admins (Mongo ObjectId vs the `admin_audit_logs.admin_id` foreign key),
+  so coupon create/update/toggle/delete and review moderate/delete are
+  **unaudited** while the UI implies they are — the skip is loud (one
+  warning per process, attributable to the acting admin) but the trail
+  is still empty; (c) deletes are hard deletes with no soft-delete or
+  restore, guarded only by a native `confirm()`. The migration path:
+  build the two domains in the NestJS API like every other domain
+  (coupon/review models, admin endpoints behind `RolesGuard`, audit
+  through the API's actor recording), then point the admin screens at
+  the API and delete the Supabase-direct actions. Frontend-only
+  compensating steps are done (typed queries, F-SH-10); nothing further
+  can be fixed from the frontend.
 
 ## D-09 — Orphan media files (384 files, ~478 MB — remeasured 2026-11-22)
 
@@ -105,7 +122,11 @@ Last updated: 2026-11-22 (autonomous hardening mission).
 - **Question:** Run and triage `pnpm audit` on a networked machine?
 - **Why it matters:** The sandbox proxy blocks the audit endpoint, so dependency vulnerability status is unknown.
 - **Options:** Run it on the owner's machine and share results, or accept the gap for now.
-- **Safest temporary behavior:** No dependency changed blind; lockfile untouched by all missions.
+- **Safest temporary behavior:** No dependency changed blind; the lockfile
+  was first changed by the frontend-architecture mission (F-SH-11,
+  2026-11-27 — aligned `@supabase/ssr`, dropped unused deps; see
+  `MUSE_ARCHITECTURE_REFACTOR_LOG.md`), verified by an importer-vs-manifest
+  script because `pnpm install` cannot chown in the sandbox.
 - **Work that continues:** Everything.
 - **Blocks:** Production readiness sign-off.
 
@@ -117,3 +138,25 @@ Last updated: 2026-11-22 (autonomous hardening mission).
 - **Safest temporary behavior:** Local browser verification continues (used by every mission).
 - **Work that continues:** Everything.
 - **Blocks:** Nothing; a quality-hardening opportunity.
+
+## D-13 — Dark-mode scope: storefront dark primary + admin dark mode (F-SH-09)
+
+- **Question:** (1) In dark mode, should the storefront's primary stay
+  crimson (`#cf3549`, the brand colour) or switch to cyan (`#00d4ff`,
+  the current `.dark` value in `apps/storefront/src/app/globals.css`)?
+  (2) Should the admin get a dark mode, or is it explicitly light-only?
+- **Why it matters:** dark mode currently flips the brand colour to a
+  second, undocumented hue, and half the product (admin) cannot be used
+  in dark mode at all. The shared `Toast` is already dark-safe
+  (theme tokens, F-SH-13) and the theme no longer flashes on load
+  (blocking init script, F-SF-11) — what remains is the colour decision
+  and the admin scope.
+- **Options:** (1a) Keep crimson in both modes (one brand colour);
+  (1b) keep the cyan dark primary (a deliberate second brand accent —
+  needs documenting if chosen). (2a) Add the same `.dark` block to the
+  admin; (2b) record "admin is light-only" and leave it.
+- **Safest temporary behavior:** Nothing changes — storefront dark mode
+  works as today (cyan primary), admin stays light-only. No code
+  assumes an answer.
+- **Work that continues:** Everything.
+- **Blocks:** Dark-mode consistency only.
