@@ -728,7 +728,16 @@ P3 ×3 = 14 findings**.
   imported by both `globals.css`, leaving only per-app overrides. The
   deletion is safe now; the token unification needs an owner-confirmed
   decision on which drifted values are deliberate (contrast) vs accidental.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE (preset half). Verified zero importers of
+  `nestPreset`/`tailwind.preset.ts` in the repo (the only reference was its
+  own `"./tailwind"` export in `packages/config/package.json`, removed with
+  it). Deleted `packages/config/src/tailwind.preset.ts` (`git rm`) and the
+  export entry. Verified: `pnpm --filter @nest/config type-check`,
+  storefront and admin type-checks all exit 0. The `tailwindcss` v3
+  devDependency in `packages/config/package.json` is now unused too, but
+  removing it needs a lockfile refresh (`pnpm install`) — folded into
+  F-SH-11. Token unification (the 850 + 1,234 lines of `globals.css`)
+  remains deferred to the owner.
 
 ### F-SH-09 — Dark mode exists only in the storefront, is incomplete, and the shared kit isn't dark-safe (P2)
 
