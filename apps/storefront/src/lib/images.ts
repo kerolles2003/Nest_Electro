@@ -102,7 +102,7 @@ export function imageUrl(
 
   // Local provider: same versioned shape, no transformation presets — the
   // stored bytes are served as they are, and the layout still reserves the
-  // right space from the API's real dimensions (see imageDimensions).
+  // right space from the API's real dimensions.
   if (MEDIA_BASE !== '') {
     return `${MEDIA_BASE}/v${String(image.version)}/${image.publicId}`;
   }
@@ -149,9 +149,3 @@ export function cartLineImageUrl(publicId: string | null): string | null {
  * The fallback is square rather than absent: a placeholder still has to occupy
  * the right shape, and guessing 1:1 is closer than collapsing to zero.
  */
-export function imageDimensions(image: ProductImage | null | undefined): {
-  width: number;
-  height: number;
-} {
-  return { width: image?.width ?? 800, height: image?.height ?? 800 };
-}

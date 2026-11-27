@@ -323,7 +323,23 @@ lines; packages/ui 25 files / 1,756 lines. Next.js 16.2.4, React 19.2.4.
   component that would show false prices if re-mounted.
 - **Fix:** delete the verified-dead items. `ThemeToggle` is NOT deleted
   blindly — see F-SF-11 (the theme system is unwired, not unwanted).
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE. Deleted, each verified zero-caller by
+  grep over `apps/storefront/src` before removal: `CategoryCircles`,
+  `BlogSection`, `PromoBanner`, `RecommendedProducts` (whole files —
+  the last rendered hardcoded fake `$` laptop prices); `NewArrivalsSkeleton`
+  and `BlogCardSkeleton` (their `ProductListSkeleton` import went with
+  the first); `generateOrganizationJsonLd`; `imageDimensions` (plus the
+  comment that referenced it); the `isSearchOpen`/`openSearch`/`closeSearch`
+  store trio; the `suggestProducts` endpoint (+ its now-unused
+  `ProductSuggestion` import); four of the five `log*` fns
+  (`logCheckoutFailure`, `logStockConflict`, `logCartSyncFailure`,
+  `logInventoryError`). KEPT, verified live: `logAuthFailure` (used by
+  `proxy.ts`), the filter trio `isFilterOpen`/`openFilter`/`closeFilter`
+  (used by `FilterSidebar`/`MobileFilterToggle`), `ThemeToggle` (wired
+  under F-SF-11), the `getCached*` wrappers (already deleted under
+  F-SF-03). Verified: `pnpm --filter storefront type-check` exit 0;
+  lint exit 0, 14 warnings (was 15 — one left with a deleted file);
+  home 200 on the live dev server.
 
 ### F-SF-11 — Theme system is unwired: ThemeToggle has zero consumers, persisted theme never applied on load (P2)
 

@@ -18,7 +18,6 @@ import type {
   PagedEnvelope,
   ProductDetail,
   ProductListItem,
-  ProductSuggestion,
   SessionTokens,
 } from './types';
 
@@ -231,9 +230,6 @@ export function getRelatedProducts(slug: string): Promise<Envelope<ProductListIt
  * box that lags a rename by a minute is fine; one that lags it by an hour looks
  * broken.
  */
-export function suggestProducts(q: string): Promise<Envelope<ProductSuggestion[]>> {
-  return apiFetch(`/products/suggest${toQueryString({ q })}`, { auth: false, revalidate: 30 });
-}
 
 // --- categories and brands --------------------------------------------------
 

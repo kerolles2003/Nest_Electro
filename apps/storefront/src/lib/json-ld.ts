@@ -42,16 +42,6 @@ export function generateProductJsonLd(product: {
   };
 }
 
-export function generateOrganizationJsonLd() {
-  return {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    name: SITE_NAME,
-    url: SITE_URL,
-    description:
-      "Egypt's premier electronics & embedded systems store for engineers, students, and makers.",
-  };
-}
 
 export function generateBreadcrumbJsonLd(
   items: { name: string; url: string }[]

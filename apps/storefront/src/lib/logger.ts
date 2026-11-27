@@ -66,35 +66,7 @@ export const logger = {
   error: (message: string, data?: Record<string, unknown>) => log('error', message, data),
 };
 
-export function logCheckoutFailure(params: {
-  userId: string;
-  reason: string;
-  itemsCount: number;
-  rpcError?: string;
-}) {
-  logger.warn('Checkout failed', {
-    action: 'checkout',
-    userId: params.userId,
-    reason: params.reason,
-    itemsCount: params.itemsCount,
-    rpcError: params.rpcError,
-  });
-}
 
-export function logStockConflict(params: {
-  userId: string;
-  productId: string;
-  requested: number;
-  available: number;
-}) {
-  logger.warn('Stock conflict detected', {
-    action: 'checkout',
-    userId: params.userId,
-    productId: params.productId,
-    requested: params.requested,
-    available: params.available,
-  });
-}
 
 export function logAuthFailure(params: {
   pathname: string;
@@ -107,28 +79,4 @@ export function logAuthFailure(params: {
   });
 }
 
-export function logCartSyncFailure(params: {
-  userId: string;
-  itemsCount: number;
-  error: string;
-}) {
-  logger.error('Cart sync failed', {
-    action: 'cart_sync',
-    userId: params.userId,
-    itemsCount: params.itemsCount,
-    error: params.error,
-  });
-}
 
-export function logInventoryError(params: {
-  userId?: string;
-  productId: string;
-  error: string;
-}) {
-  logger.error('Inventory error', {
-    action: 'inventory',
-    userId: params.userId,
-    productId: params.productId,
-    error: params.error,
-  });
-}

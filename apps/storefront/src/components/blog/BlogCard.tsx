@@ -68,20 +68,3 @@ export function BlogCard({ post }: BlogCardProps) {
   );
 }
 
-export function BlogCardSkeleton() {
-  return (
-    <div className="card rounded-xl overflow-hidden flex flex-col animate-pulse">
-      <div className="aspect-[16/10] bg-[var(--color-border)]" />
-      <div className="p-5 flex-1 flex flex-col gap-3">
-        <div className="h-5 w-full bg-[var(--color-border)] rounded" />
-        <div className="h-5 w-3/4 bg-[var(--color-border)] rounded" />
-        <div className="h-3 w-full bg-[var(--color-border)] rounded" />
-        <div className="h-3 w-2/3 bg-[var(--color-border)] rounded" />
-        <div className="flex items-center gap-3 mt-auto pt-3">
-          <div className="h-3 w-20 bg-[var(--color-border)] rounded" />
-          <div className="h-3 w-16 bg-[var(--color-border)] rounded ml-auto" />
-        </div>
-      </div>
-    </div>
-  );
-}
