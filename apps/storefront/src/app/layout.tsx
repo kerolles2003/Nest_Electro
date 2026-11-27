@@ -10,6 +10,7 @@ import { ToastProvider } from "@nest/ui";
 import { SiteProviders } from "@/components/providers/SiteProviders";
 import { GuestCartMerge } from "@/components/cart/GuestCartMerge";
 import { readViewer } from "@/lib/api/viewer";
+import { categoryTree } from "@/lib/api/category-tree";
 import "./globals.css";
 
 const albertSans = Albert_Sans({
@@ -38,13 +39,19 @@ export const metadata: Metadata = {
  * It is `async` for that reason, which makes every route dynamic. That is
  * already true: the header shows a per-customer cart and a per-customer name,
  * so a cached shell would be a shell showing somebody else's.
+ *
+ * The viewer read and the category-tree fetch are independent, so they start
+ * together with one `Promise.all` — awaiting them one after the other cost
+ * two sequential API round-trips before first paint on every route. The
+ * tree is handed to the Navbar as a prop; the Navbar itself is a pure
+ * function of it.
  */
 export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const viewer = await readViewer();
+  const [viewer, categories] = await Promise.all([readViewer(), categoryTree()]);
   // The CSP nonce for the blocking theme script below (same pattern as the
   // JSON-LD scripts on the product/blog pages).
   const nonce = (await headers()).get('x-nonce') ?? undefined;
@@ -77,7 +84,7 @@ export default async function RootLayout({
         <ToastProvider>
           <NuqsAdapter>
             <SiteProviders viewer={viewer}>
-              <Navbar />
+              <Navbar categories={categories} />
               <main className="pb-16 md:pb-0">{children}</main>
               <Footer />
               <MobileBottomNav />

@@ -8,7 +8,6 @@ import { ListingPagination, parsePageParam } from "@/components/products/Listing
 import { SITE_NAME, SITE_URL } from "@nest/config/constants";
 import Link from "next/link";
 
-export const dynamic = "force-dynamic";
 
 /**
  * One category page, on the API.

@@ -5,7 +5,6 @@ import { SearchBar } from "@/components/SearchBar"
 import Link from "next/link"
 import { Search } from "lucide-react"
 
-export const dynamic = "force-dynamic"
 
 /**
  * Search, on the API.

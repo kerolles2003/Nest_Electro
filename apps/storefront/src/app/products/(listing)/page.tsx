@@ -7,7 +7,6 @@ import { FilterSidebar } from "@/components/FilterSidebar"
 import { MobileFilterToggle } from "@/components/MobileFilterToggle"
 import Link from "next/link"
 
-export const dynamic = "force-dynamic"
 
 /**
  * The discovery page, on the API.

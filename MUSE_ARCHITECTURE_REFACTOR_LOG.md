@@ -90,7 +90,25 @@ lines; packages/ui 25 files / 1,756 lines. Next.js 16.2.4, React 19.2.4.
 - **Fix:** parallelise viewer + tree in the layout; drop `force-dynamic`
   from catalogue pages that only need `revalidate: 60` (keep it on
   auth/checkout/account pages).
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE. The tree fetch moved from `Navbar.tsx`
+  into a new `apps/storefront/src/lib/api/category-tree.ts` (same
+  fail-soft behaviour — logs and renders without the menu — and the same
+  doc comment), the Navbar is now a sync component taking `categories`
+  as a prop, and the root layout starts `readViewer()` and
+  `categoryTree()` together with one `Promise.all` instead of awaiting
+  them sequentially (two API round-trips → one before first paint).
+  `force-dynamic` was removed from the 5 catalogue pages (brands/[slug],
+  categories/[slug], products/(listing), products/[slug], search) so the
+  `revalidate: 60/300` on their endpoint fetches actually caches — those
+  pages are dynamic for other reasons already (`searchParams` on the
+  listing/search/brand/category pages, the CSP-nonce `headers()` read
+  on the product page, and the layout's per-user `readViewer()` on all
+  of them), so no page changes its dynamic/static character, only its
+  data caching. The 10 user-specific pages keep `force-dynamic`
+  (account ×4, checkout, login, register, forgot-password ×2,
+  verify-email). Verified: `pnpm --filter storefront type-check` exit
+  0; lint exit 0, 14 warnings (unchanged); live dev server home 200
+  and `/products` 200 with the category header rendering.
 
 ### F-SF-03 — Blog is the last Supabase surface; two data sources, two type systems (P1)
 

@@ -18,7 +18,6 @@ import { SITE_URL } from "@nest/config/constants"
 import { formatMoneyMajor } from "@nest/types"
 import type { ProductDetail } from "@/lib/api/types"
 
-export const dynamic = "force-dynamic"
 
 /**
  * One product, on the API.
