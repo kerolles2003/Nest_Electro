@@ -7,9 +7,15 @@ import { logger } from '@/lib/logger'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
+import { ModerationStatus } from '@nest/types'
+
 const reviewStatusSchema = z.object({
   reviewId: z.string().uuid(),
-  status: z.enum(['pending', 'approved', 'rejected']),
+  // Derived from the shared `ModerationStatus`, not re-declared: the values
+  // are the same lowercase strings today, and a local copy would let the
+  // two drift (a fourth status accepted here and rejected by the table's
+  // readers, or the reverse).
+  status: z.enum([ModerationStatus.PENDING, ModerationStatus.APPROVED, ModerationStatus.REJECTED]),
 })
 
 export async function updateReviewStatusAction(formData: FormData) {

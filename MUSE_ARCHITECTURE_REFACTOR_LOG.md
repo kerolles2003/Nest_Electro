@@ -694,7 +694,23 @@ P3 ×3 = 14 findings**.
   are true, then import `couponSchema` from `@nest/types` in
   `coupon.actions.ts` (adjusting the `FormData` coercion to match) and delete
   the local schema; same for the review status (use `ModerationStatus`).
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE, with the direction reversed for coupons.
+  There IS no API coupon DTO — coupons are Phase 8, no API model exists —
+  so the Supabase `coupons` table is the only truth, and its columns carry
+  no constraints beyond nullability (`value: number`, `code: string`).
+  The shared schema (`code min(3)`, `value positive()`, `datetime()`
+  dates) would have REJECTED coupons the table accepts, while the admin's
+  local schema matches the table — so importing the shared one would have
+  been the wrong fix. Verified zero importers of the shared
+  `couponSchema`/`CouponInput` and deleted them from
+  `packages/types/src/schemas.ts` (with a comment pointing at F-AD-01 /
+  Phase 8); the admin's local schema is now the single validator. The
+  review-status half went the other way: the shared `ModerationStatus`
+  values ARE the lowercase strings the admin's local enum used, so
+  `review.actions.ts` now derives its zod enum from
+  `ModerationStatus.PENDING/APPROVED/REJECTED` instead of re-declaring
+  the literals. Verified: `pnpm --filter @nest/types type-check` exit 0,
+  admin type-check exit 0, storefront type-check exit 0.
 
 ### F-SH-05 — Price formatting disagrees between shared card and product page (rounding bug) + no shared money helper (P1)
 

@@ -76,22 +76,13 @@ export const productSchema = z.object({
 });
 export type ProductInput = z.infer<typeof productSchema>;
 
-// ---- Coupon Schemas ----
-export const couponSchema = z.object({
-
-
-
-  code: z.string().min(3).max(50).toUpperCase(),
-  type: z.enum(['percentage', 'fixed']),
-  value: z.number().positive(),
-  min_order: z.number().positive().optional(),
-  max_discount: z.number().positive().optional(),
-  usage_limit: z.number().int().positive().optional(),
-  starts_at: z.string().datetime().optional(),
-  expires_at: z.string().datetime().optional(),
-  is_active: z.boolean().default(true),
-});
-export type CouponInput = z.infer<typeof couponSchema>;
+// The coupon schema was removed with the legacy product schema: coupons
+// have no API model (Phase 8), the Supabase `coupons` table is the only
+// truth, and its columns carry no constraints beyond nullability — so the
+// shared schema's `min(3)` code / `positive()` value / `datetime()` dates
+// would have rejected coupons the table accepts. The admin's local schema
+// in `coupon.actions.ts` is the single validator until Phase 8 migrates
+// coupons to the API (see F-AD-01).
 
 // The guest order-lookup schema was removed with the tracking page: nothing
 // referenced it once `/order-tracking` was deleted, and leaving a validator for
