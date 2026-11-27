@@ -65,14 +65,19 @@ lines; packages/ui 25 files / 1,756 lines. Next.js 16.2.4, React 19.2.4.
   errors plus TS4058). Storefront + admin typechecks re-run after the change
   in the verification pass.
 
+### F-SF-01 — Dead Supabase wishlist actions; lib/supabase.ts has no server-only guard (P0)
+
 - **File:** `apps/storefront/src/actions/wishlist.actions.ts` (whole file).
 - **Problem:** talks to Supabase (`supabase.auth.getUser()`,
   `from('wishlists')`) under an auth model that no longer exists (API httpOnly
   cookies), returns raw DB error messages to the client, and pulls in
   `lib/supabase.ts`, which has no `server-only` guard.
-- **Fix:** delete the file; add `server-only` to `lib/supabase.ts` (blog still
-  uses it — see F-SF-03).
-- **Tests / verification:** (pending)
+- **Fix:** deleted `src/actions/wishlist.actions.ts` (0 callers, verified
+  including e2e); added `import 'server-only'` to `lib/supabase.ts` (still
+  used by the blog via `lib/services.ts`) and replaced the `!` env assertions
+  with an explicit error naming the missing variables.
+- **Tests / verification:** storefront `tsc --noEmit` exit 0 after the
+  change. Committed as `1048cb7`.
 
 ### F-SF-02 — Root layout + force-dynamic defeat catalogue caching (P1)
 
@@ -220,4 +225,506 @@ lines; packages/ui 25 files / 1,756 lines. Next.js 16.2.4, React 19.2.4.
 - **Fix:** (pending — whether a contact backend exists is an owner question;
   the a11y fixes are safe regardless. Record the backend question in
   MUSE_DEFERRED_OWNER_DECISIONS.md if no endpoint exists.)
+- **Tests / verification:** (pending)
+
+## Admin findings (auditor report `/tmp/fe-audit/admin.md`, 2026-11-27)
+
+Admin scale: 79 ts/tsx files / 14,971 lines; 27 `"use client"` files; 9
+Server Action files (~1,565 lines); 2 route handlers. All pages are async
+Server Components; every dashboard page calls `requireAdmin()`. Auth is
+NestJS API via httpOnly cookies; coupons + reviews are the only legacy
+Supabase surfaces in admin (no blog surface here). Counts: **P0 ×2, P1 ×4,
+P2 ×3, P3 ×1**.
+
+### F-AD-01 — Coupons & reviews bypass the API (anon-key Supabase); audit trail silently broken; hard deletes (P0)
+
+- **Files:** `apps/admin/src/actions/coupon.actions.ts`,
+  `apps/admin/src/actions/review.actions.ts`,
+  `apps/admin/src/app/(dashboard)/coupons/page.tsx`,
+  `apps/admin/src/app/(dashboard)/reviews/page.tsx`,
+  `apps/admin/src/lib/audit/log-action.ts:43-83`,
+  `apps/admin/src/lib/supabase.ts:9-10`.
+- **Problem:** (a) All coupon/review reads and writes go through the anon-key
+  Supabase client, so Row-Level Security is the only authorization boundary
+  — the API's `RolesGuard` never sees them. `requireAdminActor()` proves the
+  caller is staff to this server only. (b) `logAdminAction()` silently no-ops
+  for every API admin: `adminId` is now a Mongo ObjectId, `UUID.test(adminId)`
+  fails, it logs one warning per process and returns — so coupon
+  create/update/toggle/delete and review moderate/delete are **unaudited**
+  while the code and UI imply they are. (c) Deletes are hard deletes with no
+  soft-delete/restore and only a native `confirm()` in the UI.
+- **Why it matters:** unaudited destructive writes to production tables
+  behind an anon key; a future RLS misconfiguration exposes the tables.
+- **Fix:** the real fix is the Phase 8 migration (move coupons/reviews to the
+  NestJS API like every other domain) — a backend change, out of scope for
+  this mission (`apps/api` read-only). Frontend-only compensating steps in
+  this mission: make the audit skip loud and attributable (see
+  implementation notes in the commit); record the migration as a deferred
+  owner decision. Do NOT silently keep implying these actions are audited.
+- **Tests / verification:** (pending)
+
+### F-AD-02 — Dead `revalidatePath('/admin/coupons')` / `('/admin/reviews')`; UI papers over it with local state + full reloads (P0)
+
+- **Files:** `apps/admin/src/actions/coupon.actions.ts:63,115,145,175`,
+  `apps/admin/src/actions/review.actions.ts:48,78`;
+  masked by `apps/admin/src/components/coupons/CouponsTable.tsx:181,211`
+  (`window.location.reload()`), `:228,246` (local `setCoupons`),
+  `apps/admin/src/components/reviews/ReviewsTable.tsx:131,149`
+  (local `setReviews`).
+- **Problem:** with `basePath: /admin`, `revalidatePath` takes route paths
+  (`/coupons`), not URLs. The `/admin/…` paths name routes that don't exist
+  and revalidate nothing — the codebase's own comments warn about exactly
+  this (`product.actions.ts:197-205`). Tables survive only via a local
+  `useState` copy of the rows patched on success, plus full reloads on
+  coupon create/update.
+- **Why it matters:** counts, tab badges, other pages, and other operators'
+  views go stale after every coupon/review mutation; a filtered view shows
+  wrong data with no error.
+- **Fix:** change the six paths to `/coupons` / `/reviews`, delete the local
+  `useState` row copies (render server props like `ProductTable` does), and
+  delete the two `window.location.reload()` calls.
+- **Tests / verification:** (pending)
+
+### F-AD-03 — No runtime validation of any API response; the whole console trusts `as T` casts (P1)
+
+- **Files:** `apps/admin/src/lib/api/client.ts:177` (`result.body as T`),
+  `:226` (`body as T`); `apps/admin/src/lib/api/types.ts:12-29`.
+- **Problem:** a single malformed API payload (missing `data`, wrong type,
+  renamed field) becomes `undefined` property access inside a Server
+  Component render — a 500/error boundary instead of a typed failure.
+  `toApiError` validates only the *error* envelope. Same defect as F-SF-06
+  in the storefront; fix both together.
+- **Fix:** minimal envelope check in `apiFetch`/`apiUpload` (validate `data`
+  presence/shape once, throw `ApiError` on mismatch); start with
+  `AdminOrder`, `AdminProduct`, `AdminDashboardStats`.
+- **Tests / verification:** (pending)
+
+### F-AD-04 — Payment verification: no confirmation, weak amount input, busy-state leak on throw (P1)
+
+- **Files:** `apps/admin/src/components/orders/OrderDetail.tsx:642-752`
+  (panel), `:663-670` (`decide()`), `:128-180` (`perform()`), `:720-728`
+  (amount input); `apps/admin/src/actions/admin-order.actions.ts:186-200`
+  (accepts `0`).
+- **Problem:** (a) Approving a manual transfer (mark paid) and rejecting it
+  (customer-visible) are irreversible financial decisions with **no
+  confirmation dialog** — every other destructive action has one. (b) Amount
+  input is `type="text"` (no `type="number"`, `min`, `step`); `Number(amount)`
+  gives `NaN` (rejected) or `0` for `''` (accepted by the `< 0` check — only
+  the API amount-match saves it). No client-side "amount must equal total"
+  check. (c) `decide()` and `perform()` set `busy`/`running` before `await`
+  and clear it after, **not in `finally`** — a thrown action leaves buttons
+  permanently disabled until navigation. (d) Panel is not a `<form>`.
+- **Why it matters:** one fat-fingered approve/reject on a real transfer is
+  a money error with a customer-visible consequence and no undo.
+- **Fix:** wrap in a `<form>` with `type="number" min="0" step="0.01"
+  required`, client-side "must equal order total" check, an `AdminDialog`
+  confirm showing amount + order total, `try/finally` around the busy flags,
+  and reject `amount <= 0` in the action.
+- **Tests / verification:** (pending)
+
+### F-AD-05 — `readIdentity()` called 2–3× per navigation with no dedup; identity + data fetch sequentially (P1)
+
+- **Files:** `apps/admin/src/app/(dashboard)/layout.tsx`
+  (`readAdminIdentity()`), every dashboard page (`requireAdmin()`), every
+  action (`requireAdminActor()`); `apps/admin/src/lib/api/identity.ts:94`
+  (no `cache()`); contrast `apps/admin/src/lib/services.ts:57` (Supabase
+  client *is* `cache()`-deduped).
+- **Problem:** each navigation costs 2× `GET /auth/me` (layout + page)
+  before the page's own fetches start; actions add a third.
+- **Why it matters:** latency on every admin navigation + needless API load.
+- **Fix:** wrap `readIdentity()` in React `cache()` (per-request dedup, same
+  pattern as `getCachedClient`).
+- **Tests / verification:** (pending)
+
+### F-AD-06 — Zero memoization; `ProductForm` (818 lines) re-renders whole form + image manager + specs editor on every keystroke (P1)
+
+- **Files:** `apps/admin/src/components/products/ProductForm.tsx:132-134,269`
+  (single-object state, no `memo`/`useMemo`/`useCallback` anywhere in
+  `src/` — verified 0 hits), `OrderDetail.tsx`, `ProductTable.tsx`.
+- **Problem:** `setForm({...current, [key]: value})` re-renders all sections
+  and both child editors; children receive new inline callbacks/props each
+  render and are not memoized, so `ProductImageManager` (365 lines) and
+  `ProductSpecsEditor` re-render per keystroke. Same shape in every table
+  (search input + table in one component).
+- **Why it matters:** typing lag on the most-used form in the console;
+  image-heavy edit pages are the worst case.
+- **Fix:** split `ProductForm` into memoized section components
+  (`PricingSection`, `SpecsSection`, `SlugField`), memoize
+  `ProductImageManager`/`ProductSpecsEditor` with stable callbacks
+  (`useCallback`), and/or split the form state per section. Measure before
+  and after; do not memoize blindly.
+- **Tests / verification:** (pending)
+
+### F-AD-07 — Same search/filter/pagination/stat-tile skeleton copy-pasted across 7 tables (P2)
+
+- **Files:** `ProductTable.tsx:105-119`,
+  `CouponsTable.tsx:110-133,274-296`, `ReviewsTable.tsx:70-93,160-190`,
+  `CustomersTable.tsx:82-97,120-134`, `InventoryTable.tsx:96,255-…`,
+  `OrdersTable.tsx:82-…`, `QueueFilters.tsx:88-…`;
+  `fieldErrorsFrom` ×2 (`product.actions.ts:180`,
+  `category-brand.actions.ts:78`), `orNull` ×2 (`product.actions.ts:77`,
+  `category-brand.actions.ts:72`).
+- **Problem:** 7 copies of `useState(searchInput)` + `useEffect` debounce +
+  `URLSearchParams` rebuild + `router.push`; 5 copies of the `statItems`
+  tile array; 3 incompatible action-result shapes (`{ok,…}` vs
+  `{success,…}`); 2 input conventions (typed object vs raw `FormData`).
+- **Why it matters:** a fix to debounce timing, pagination reset, or error
+  shape must be made 7× and will drift (it already has — see F-AD-02).
+- **Fix:** extract `useDebouncedQueryParam(key, ms)` + a shared `TableShell`
+  (stat tiles + filter chips + `Pagination`); move `fieldErrorsFrom`/`orNull`
+  to `src/lib/api/action-utils.ts`; standardize all actions on
+  `{ok, error?, fieldErrors?}` and typed-object inputs.
+- **Tests / verification:** (pending)
+
+### F-AD-08 — `CategoriesManager`/`BrandsManager` near-duplicates; `ProductForm`/`OrderDetail`/`CouponsTable`/`ProductTable` are god components (P2)
+
+- **Files:** `CategoriesManager.tsx` (583) / `BrandsManager.tsx` (546);
+  `ProductForm.tsx` (818), `OrderDetail.tsx` (752), `CouponsTable.tsx`
+  (590), `ProductTable.tsx` (589); dashboard `page.tsx` (454).
+- **Problem:** taxonomy managers share form/dialog/table skeleton and differ
+  only in fields + tree logic; the four god components each mix data display,
+  forms, dialogs, and mutation dispatch. Local subcomponents
+  (`FieldLabel`/`FieldError`/`SectionCard` in `ProductForm.tsx:752-818`,
+  `PaymentVerificationPanel` in `OrderDetail.tsx:642-752`) are trapped in the
+  same file.
+- **Why it matters:** changes to the manager/form pattern require editing
+  2–4 files; the files are too large to review safely.
+- **Fix:** extract a generic `TaxonomyManager<T>` (or at least a shared
+  `ManagerShell` + `EntityForm`); extract `PaymentVerificationPanel.tsx`,
+  `CouponForm.tsx`, and `ProductForm` sections into their own files.
+- **Tests / verification:** (pending)
+
+### F-AD-09 — Product/category/brand/inventory actions have no local validation; one coercion can create a free product (P2)
+
+- **Files:** `apps/admin/src/actions/product.actions.ts:121-171`
+  (`toWriteBody`: `basePrice ?? 0`, `parseInt` dims), `:225-267` (no schema);
+  `apps/admin/src/actions/category-brand.actions.ts:105-122` (silent NaN-drop
+  on `sortOrder`); `apps/admin/src/actions/inventory.actions.ts:55-90`
+  (reason has no min-length, unlike orders' ≥3 rule).
+- **Problem:** only coupons/reviews use Zod, and even there
+  `parseFloat(...) || 0` pre-coerces garbage to `0` before the schema runs
+  (`coupon.actions.ts:29,82`). A cleared base-price input submits `''` →
+  `toPiastres` → `null` → `?? 0` → a **0 EGP product** if the API accepts
+  `0`; a cleared `sortOrder` silently drops the field instead of erroring.
+- **Why it matters:** invalid data reaches the API and depends on its
+  validation to be caught; the `?? 0` default is a silent wrong value, not
+  an error.
+- **Fix:** add Zod schemas in the action files (parse *raw strings* — no
+  pre-coercion), with `basePrice` required > 0 and cross-field sale ≤ base;
+  share the schema with the component for instant feedback. Minimal safe
+  step: reject unparseable/missing `basePrice` instead of defaulting to 0;
+  reject NaN `sortOrder`; require inventory reason ≥ 3 chars like orders.
+- **Tests / verification:** (pending)
+
+### F-AD-10 — Dead exports, stale shapes, small inconsistencies (P3)
+
+- **Files:** `apps/admin/src/lib/api/endpoints.ts:312,573,650,660`
+  (`getCustomer`, `destroyMedia`, `inventoryReconciliation`,
+  `getShippingRate` — zero callers),
+  `apps/admin/src/actions/product.actions.ts:336`
+  (`hardDeleteProductAction` — zero callers; `ProductTable` only
+  soft-deletes), `apps/admin/src/app/template.tsx:3` (no-op passthrough),
+  `apps/admin/src/lib/services.ts:122-145` (`getDashboardStats` legacy
+  `{name_en, stock_quantity, reserved_quantity: 0}` mapping —
+  `reserved_quantity` hard-coded `0`),
+  `apps/admin/src/lib/api/types.ts:321` vs
+  `apps/admin/src/lib/audit/log-action.ts:9` (two `AuditLogEntry` types),
+  `apps/admin/src/components/products/ProductTable.tsx:102` (unguarded `as
+  AdminProductSort` cast — add the `includes()` check the page-level parsers
+  already do), `apps/admin/src/lib/supabase.ts:9-10`
+  (`process.env[…]!` non-null assertions — throw a clear error if unset).
+- **Why it matters:** dead code is the usual place the next bug hides
+  (someone will call `hardDeleteProductAction` or `destroyMedia` assuming it
+  is wired and tested); the dual `AuditLogEntry` invites importing the wrong
+  one.
+- **Fix:** delete the four unused endpoint functions +
+  `hardDeleteProductAction` + `template.tsx` (or document why each is kept);
+  replace the `getDashboardStats` legacy mapping with the API shape
+  directly; unify `AuditLogEntry`; replace the two `!` assertions with a
+  startup guard.
+- **Tests / verification:** (pending)
+
+## Shared-layers findings (auditor report `/tmp/fe-audit/shared.md`, 2026-11-27)
+
+Scope: `packages/ui/src` (25 files / 1,426 lines), `packages/types/src`
+(1,973 lines), `packages/config/src` (257 lines), cross-cutting
+`apps/storefront/src` + `apps/admin/src`. Counts: **P0 ×2, P1 ×5, P2 ×4,
+P3 ×3 = 14 findings**.
+
+### F-SH-01 — Shared types package holds the dead legacy model; the live API contract is hand-copied twice (P0)
+
+- **Files:** `packages/types/src/enums.ts:1-7` (`OrderStatus:
+  pending_payment|paid|processing`), `packages/types/src/domain.ts`
+  (snake_case Supabase rows), `apps/storefront/src/lib/api/types.ts:335`,
+  `apps/admin/src/lib/api/types.ts:68` (both `PLACED|CONFIRMED|…`),
+  `packages/ui/src/status-badge.tsx:3` (map keyed to dead strings).
+- **Problem:** the package named "shared types" exports a vocabulary the API
+  no longer speaks, while the real contract is transcribed by hand in two
+  places that already disagree (`PaginationMeta.hasPrev` vs `hasPrevious`;
+  `AuthUser.emailVerified` vs `emailVerifiedAt`).
+- **Why it matters:** a developer importing `OrderStatus` from `@nest/types`
+  gets the wrong union and the code compiles; the shared badge silently
+  renders real statuses with its muted fallback. Drift between the two
+  transcriptions is undetectable.
+- **Fix:** move the API wire types (`OrderStatus`, `Money`,
+  `Envelope/PagedEnvelope/PaginationMeta`, `AuthUser`, `SessionTokens`) into
+  `packages/types` (or generate them from `docs/api/openapi.v1.json`), delete
+  the legacy `enums.ts` values or rename them `Legacy*`, and delete one of
+  the two `lib/api/types.ts` copies. Minimal safe step in this mission:
+  reconcile the concrete disagreements against the served OpenAPI document
+  and mark the legacy exports deprecated.
+- **Tests / verification:** (pending)
+
+### F-SH-02 — Shared CSP is unreachable through the package; both proxies bypass the boundary with a relative path (P0)
+
+- **Files:** `packages/config/package.json` (`exports` has `./tailwind`,
+  `./env`, `./constants` — no CSP entry),
+  `apps/storefront/src/proxy.ts:4`, `apps/admin/src/proxy.ts:5` (`from
+  '../../../packages/config/src/content-security-policy'`).
+- **Problem:** the only shared security header in the repo is imported by a
+  `../../../` path into `packages/*/src`, bypassing the package contract;
+  moving either file breaks both proxies, and `proxy.ts` runs on every
+  request.
+- **Why it matters:** CSP is security-critical; an import that silently
+  breaks on a move/rename fails closed only if someone notices.
+- **Fix:** add `"./csp": "./src/content-security-policy.ts"` to
+  `packages/config/package.json` `exports` and change both `proxy.ts`
+  imports to `@nest/config/csp`.
+- **Tests / verification:** (pending)
+
+### F-SH-03 — Duplicate `BlogPost`/`BlogFilters` interfaces merge silently in `packages/types` (P1)
+
+- **Files:** `packages/types/src/domain.ts:249` vs `:297` (`BlogPost`), `:270`
+  vs `:313` (`BlogFilters`); second `BlogPost` drops `title_ar, content_ar,
+  deleted_at, updated_at`.
+- **Problem:** two declarations of the same interface in one file merge
+  instead of erroring, so the file contradicts itself with no diagnostic.
+  Compounded by `packages/types` having no `tsconfig.json` and no standalone
+  type-check.
+- **Why it matters:** a consumer reading the second declaration believes
+  those fields don't exist; the merged type has them. Any future edit to one
+  copy silently changes the merged type.
+- **Fix:** delete the second `BlogPost`/`BlogFilters` block (`:293-317`), add
+  a `tsconfig.json` extending the base to `packages/types` (and
+  `packages/config`), and add a `type-check` script.
+- **Tests / verification:** (pending)
+
+### F-SH-04 — Two disagreeing `couponSchema`s (shared zod unused; admin re-declares with weaker rules) (P1)
+
+- **Files:** `packages/types/src/schemas.ts:80` (`code min(3).toUpperCase(),
+  value positive(), starts_at/expires_at datetime()`) vs
+  `apps/admin/src/actions/coupon.actions.ts:10` (`code min(1), value min(0),
+  dates plain string`); `review.actions.ts:10` (`status:
+  enum(['pending','approved','rejected'])` — legacy lowercase) vs `enums.ts`
+  `ModerationStatus`.
+- **Problem:** the shared validators have zero importers; the admin's local
+  copies accept values the shared ones reject (empty-ish codes, zero-value
+  coupons, non-datetime strings).
+- **Why it matters:** validation is a correctness boundary — two sources of
+  truth that disagree means the API, the admin, and the shared package each
+  enforce a different coupon.
+- **Fix:** check the API's coupon DTO (read-only) to establish which rules
+  are true, then import `couponSchema` from `@nest/types` in
+  `coupon.actions.ts` (adjusting the `FormData` coercion to match) and delete
+  the local schema; same for the review status (use `ModerationStatus`).
+- **Tests / verification:** (pending)
+
+### F-SH-05 — Price formatting disagrees between shared card and product page (rounding bug) + no shared money helper (P1)
+
+- **Files:** `packages/ui/src/product-card.tsx:27` (`Math.round(price)
+  .toLocaleString()`), `apps/storefront/src/app/products/[slug]/page.tsx:81-82`
+  (2dp `en-EG`, with a comment at `:54-63` documenting the card's
+  149.99→150 bug), `apps/admin/src/components/products/ProductTable.tsx:73`
+  (`money(minor)`), `apps/storefront/src/lib/api/view-model.ts:163-164`
+  (`amount/100`).
+- **Problem:** the same product shows different prices in the grid vs its own
+  page; minor/major conversion is re-implemented at 4+ boundaries despite the
+  `Money` contract saying "the client never does money arithmetic".
+- **Why it matters:** money displayed wrong is a trust/compliance bug, not a
+  cosmetic one; the codebase already paid for the ×100 variant of this bug
+  twice (comments in `customers/page.tsx:51,70`,
+  `CustomersTable.tsx:27,58`).
+- **Fix:** one `formatMoney(money: Money)` (+ `toMajor(minor)`) in `@nest/ui`
+  or `@nest/types`; make `ProductCard` use it and delete its local
+  `formatPrice`.
+- **Tests / verification:** (pending)
+
+### F-SH-06 — ~35 of ~65 `ui` exports are dead; the barrel ships an unused shadcn starter (P1)
+
+- **Files:** `packages/ui/src/index.ts:1-23`; never imported: `Breadcrumb*`,
+  `Tabs*`, `Table*`, `Separator`, `Label`, `Textarea`, `Select`,
+  `ProductGrid`, `SectionHeader`, `buttonVariants`, `badgeVariants`,
+  `DialogHeader/Footer`, most `DropdownMenu*` parts, `ToastContext`.
+- **Problem:** the kit is a copied starter, ~30% adopted. Every consumer
+  resolves the whole barrel, both `globals.css` must carry the `@source`
+  workaround, and dead components still need to be kept compiling.
+- **Why it matters:** maintenance surface, confusion about which components
+  are canonical (developers write native `<button>`/`<input>` instead — 56/91
+  native buttons vs 5 `Button` imports per app), and the dead `Table`/`Tabs`
+  invite re-implementation.
+- **Fix:** delete the never-imported modules (or move them to a clearly-marked
+  `ui/experimental` folder) and remove them from `index.ts`; keep the 10
+  actually-used components. Verify zero importers first; re-run typecheck +
+  builds after.
+- **Tests / verification:** (pending)
+
+### F-SH-07 — Apps don't extend `tsconfig.base.json`; `packages/types`/`config` have no tsconfig at all (P1)
+
+- **Files:** `tsconfig.base.json` (`noUncheckedIndexedAccess`,
+  `exactOptionalPropertyTypes`), `apps/storefront/tsconfig.json`,
+  `apps/admin/tsconfig.json` (stock Next template, no `extends`),
+  `packages/types/`, `packages/config/` (no `tsconfig.json`).
+- **Problem:** the apps are less strict than the shared package; indexed
+  access and optional-property exactness are unchecked exactly where
+  hand-transcribed API types live; the shared packages are never type-checked
+  standalone (which is how F-SH-03 survived).
+- **Why it matters:** `noUncheckedIndexedAccess` would have caught
+  `statusStyles[normalized]`-style `undefined` paths and `Record<string, …>`
+  lookups in the badge/order-stats code; as-is, `undefined` flows into class
+  strings silently.
+- **Fix:** add `"extends": "../../tsconfig.base.json"` (with Next overrides)
+  to both app tsconfigs, and add minimal tsconfigs + `type-check` scripts to
+  `packages/types` and `packages/config`. Count the errors the stricter
+  settings surface first; fix them if few, otherwise document the migration.
+- **Tests / verification:** (pending)
+
+### F-SH-08 — Theme tokens defined twice (850 + 1,234 lines of `globals.css`), preset dead, values drifted (P2)
+
+- **Files:** `packages/config/src/tailwind.preset.ts` (v3, imported nowhere,
+  stale `#1d4ed8`/Inter), `apps/storefront/src/app/globals.css`,
+  `apps/admin/src/app/globals.css` (primary `#cf3549` vs `#c43047`, success
+  `#16a34a` vs `#166534`, warning `#b45309` vs `#92400e`,
+  `--color-foreground-muted` swapped between apps, heading font Albert Sans
+  vs Urbanist).
+- **Problem:** no single source of truth for tokens; drift is only caught by
+  reading two 1,000-line files side by side; the v3 preset is dead weight
+  that misleads.
+- **Why it matters:** brand inconsistency across the two apps and every token
+  change must be made twice, with contrast re-measured twice.
+- **Fix:** delete `tailwind.preset.ts` (or rewrite it as the v4 `@theme`
+  source), and extract the shared `@theme inline` block into one CSS file
+  imported by both `globals.css`, leaving only per-app overrides. The
+  deletion is safe now; the token unification needs an owner-confirmed
+  decision on which drifted values are deliberate (contrast) vs accidental.
+- **Tests / verification:** (pending)
+
+### F-SH-09 — Dark mode exists only in the storefront, is incomplete, and the shared kit isn't dark-safe (P2)
+
+- **Files:** `apps/storefront/src/app/globals.css:155` (`.dark`, primary →
+  cyan `#00d4ff`), `apps/storefront/src/stores/ui-store.ts:24,69` (class
+  toggle + `localStorage` read at import),
+  `apps/storefront/src/components/ThemeToggle.tsx:7`,
+  `packages/ui/src/toast.tsx:75-76` (hard-coded white/`#1a1a2e`),
+  `apps/admin/src/app/globals.css` (`color-scheme: light`, no `.dark`).
+- **Problem:** dark mode flips the brand colour to cyan (a second brand,
+  undocumented as a decision), flashes light on load for dark users, and the
+  shared `Toast` (and hard-coded `#EABE12` stars in
+  `product-card.tsx:46`) ignore it; the admin has no dark mode at all.
+- **Why it matters:** half the product (admin) can't be used in dark mode,
+  and the half that can is inconsistent — toasts render light-on-dark, the
+  primary colour changes hue.
+- **Fix:** decide dark-primary (keep crimson, don't switch to cyan) in one
+  place, move the theme init into a blocking inline script in `layout.tsx`
+  (no flash), and replace the toast's inline style with theme tokens; then
+  add the same `.dark` block to the admin (or explicitly record "admin is
+  light-only"). The dark-primary choice is an owner decision; the toast-token
+  fix and the no-flash init (see F-SF-11) are safe now.
+- **Tests / verification:** (pending)
+
+### F-SH-10 — Admin's Supabase escape hatches: 20 `any`s, all `(supabase as any)` (P2)
+
+- **Files:** `apps/admin/src/app/(dashboard)/reviews/page.tsx:53,76,80,85,90,95`,
+  `coupons/page.tsx:53,90,94,99,104,107`,
+  `actions/coupon.actions.ts:45,98,129,159`,
+  `actions/review.actions.ts:31,62`,
+  `components/reviews/ReviewsTable.tsx:131`,
+  `lib/audit/log-action.ts:85`.
+- **Problem:** the admin talks to Supabase directly from pages/actions
+  (bypassing the API layer every other admin action uses) and casts the
+  client to `any` because the generated `Database` type doesn't cover the
+  queried tables/columns.
+- **Why it matters:** untyped queries are invisible to `tsc` — a renamed
+  column or table fails at runtime, in the admin console, with no compile
+  error. The storefront has 0 type-position `any`s; the admin has all 20.
+- **Fix:** regenerate `packages/types/src/database.ts` from the live Supabase
+  schema (or type the two queries' results explicitly), then remove the casts
+  one file at a time; longer-term, route coupon/review reads through the API
+  like the other admin screens (Phase 8, see F-AD-01).
+- **Tests / verification:** (pending)
+
+### F-SH-11 — `@supabase/ssr` version split + unused deps (`zod` in storefront, `supabase-js` everywhere, `@nest/*` in admin) (P2)
+
+- **Files:** `apps/storefront/package.json` (`@supabase/ssr ^0.5.1`, `zod
+  ^3.23.0`), `apps/admin/package.json` (`@supabase/ssr ^0.7.0`, `zod
+  ^3.23.8`), root `package.json` (`@supabase/supabase-js ^2.105.1` vs apps'
+  `^2.45.4`).
+- **Problem:** the session/cookie library differs by two minors between the
+  two apps that share a session model; `zod` (storefront, 0 imports),
+  `@supabase/supabase-js` (both apps, 0 direct imports), `@nest/config /
+  services / providers` (admin `src/`, 0 imports) are declared but unused;
+  admin lacks `server-only` while the storefront enforces it
+  (`lib/api/client.ts:1`).
+- **Why it matters:** version drift on auth/session code is a correctness
+  risk; unused deps are confusion + install weight; the missing `server-only`
+  in admin means its server-only boundary is convention, not enforced.
+- **Fix:** align `@supabase/ssr` (and `zod`) to one version in both apps,
+  remove `zod` from the storefront and the unused `@nest/*` declarations
+  from admin, add `server-only` to admin and `import 'server-only'` to its
+  `lib/api/client.ts`. Package changes need a lockfile refresh (`pnpm
+  install`); verify the registry is reachable from the sandbox first — if
+  not, record the exact edits for the owner to apply.
+- **Tests / verification:** (pending)
+
+### F-SH-12 — `SectionHeader` name collision + heading-level chaos (`<h1>` in a section component, `<h3>` in `CardTitle`) (P3)
+
+- **Files:** `packages/ui/src/section-header.tsx:24` (`<h1>`),
+  `packages/ui/src/card.tsx:38` (`<h3>`),
+  `apps/admin/src/components/ui/admin.tsx:29` (second `SectionHeader`,
+  `<h2>`, no `className`),
+  `packages/ui/src/product-card.tsx:11` (`titleAs` — the only component
+  that lets the caller choose).
+- **Problem:** two different components share a name; heading levels are
+  hard-coded per component, so a page can easily have multiple `<h1>`s or
+  skipped levels (the `ProductCard` comment documents the axe violation this
+  causes).
+- **Why it matters:** accessibility (screen-reader outline) and silent
+  wrong-import bugs.
+- **Fix:** delete the admin-local `SectionHeader` and use the shared one
+  (adding a `level?`/`as?` prop like `ProductCard.titleAs`); change the
+  shared one to render `<h2>` by default with an `as` prop, and give
+  `CardTitle` the same prop.
+- **Tests / verification:** (pending)
+
+### F-SH-13 — `useToast` exists twice with different failure semantics; `Toast` has no `warning` (P3)
+
+- **Files:** `packages/ui/src/use-toast.ts:6` (always throws outside
+  provider) vs `packages/ui/src/toast.tsx:111` (returns dummy no-op on
+  server, throws on client); `toast.tsx:7` (`type:
+  "success"|"error"|"info"`, no `"warning"`), `:56-60` (`setTimeout` with
+  no cleanup).
+- **Problem:** two hooks, one name, different contracts; the barrel exports
+  only one, so importing the other file directly gives different behaviour
+  in SSR. The missing `warning` variant means callers fake it with `info`.
+- **Why it matters:** a developer who finds `use-toast.ts` first gets a hook
+  that crashes during SSR where the barrel one would not.
+- **Fix:** delete `use-toast.ts` (already done under F-TS-01), keep the
+  `toast.tsx` version, add `"warning"` to the union (with icon + colour
+  maps), and clear the dismiss timer on unmount.
+- **Tests / verification:** (pending)
+
+### F-SH-14 — Type-only layer inversion: `lib/api/viewer.ts` imports a type from a client provider (P3)
+
+- **Files:** `apps/storefront/src/lib/api/viewer.ts:9` (`import type {
+  Viewer } from '@/components/providers/SiteProviders'`),
+  `apps/storefront/src/components/providers/SiteProviders.tsx:23` (`export
+  interface Viewer`).
+- **Problem:** a server-only `lib/api` module depends on a
+  components/providers module for a type (erased at compile, so no runtime
+  cycle — verified: no runtime cycles in the 229-file graph — but the
+  layering is backwards).
+- **Why it matters:** the next person to add a runtime import along the same
+  path creates a real `lib → components → lib` cycle; the `Viewer` type is
+  also undiscoverable (it's not in `lib/api/types.ts` next to `AuthUser`).
+- **Fix:** move `Viewer` into `apps/storefront/src/lib/api/types.ts` and
+  import it from there in both files.
 - **Tests / verification:** (pending)
