@@ -287,7 +287,29 @@ lines; packages/ui 25 files / 1,756 lines. Next.js 16.2.4, React 19.2.4.
 - **Fix:** hoist inner components to module scope / separate files; collapse
   `buildUrlExcluding` into `buildUrl`; render `Money.formatted` on the
   product page.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE (two of three as written; the first
+  verified not-applicable). (1) Inner components: NONE EXIST — every
+  helper in `FilterSidebar` (`FilterGroup`, `SearchableFilterGroup`,
+  `CheckboxFilter`, `PriceRangeSlider`) and `AddressBook` (`AddressCard`,
+  `AddressForm`, `GovernorateField`, `Field`) is already module-level;
+  verified by grep for indented `function` declarations (zero hits).
+  The audit's premise was stale; nothing to hoist. (2) `buildUrlExcluding`
+  deleted; its 4 call sites are now `buildUrl(currentParams, { key:
+  undefined })` — the merged value is `undefined` and the loop already
+  skips nullish values, so the behaviour is identical by construction.
+  (3) The product page's visible price now renders the server's
+  `formatted` (`basePriceFormatted` / `salePriceFormatted` carried
+  through the adapter); the divided numbers stay only because the
+  JSON-LD needs schema.org `price` as a number. The page's doc comment
+  was rewritten to record the trade-off that was taken deliberately
+  (amount + currency are one string now; parsing `formatted` apart to
+  keep the small-"EGP" design would reintroduce the violation).
+  Verified: `pnpm --filter storefront type-check` exit 0; lint exit 0,
+  15 warnings (unchanged); PDP 200 rendering "380.00 EGP" (no "380 EGP"
+  remains); listing with `?category=tools` 200, active-filter remove
+  link is `/products?sort=newest` — category dropped, sort kept.
+  Visible change, intended: product-page prices gain the ".00" the cart
+  already showed, so page, cart and checkout now agree.
 
 ### F-SF-10 — Dead code: home components, helpers, store fields (P3)
 

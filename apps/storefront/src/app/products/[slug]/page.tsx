@@ -15,7 +15,6 @@ import { AddToCartButton } from "@/components/AddToCartButton"
 import { WishlistButton } from "@/components/WishlistButton"
 import { generateProductJsonLd, generateBreadcrumbJsonLd } from "@/lib/json-ld"
 import { SITE_URL } from "@nest/config/constants"
-import { formatMoneyMajor } from "@nest/types"
 import type { ProductDetail } from "@/lib/api/types"
 
 
@@ -48,23 +47,20 @@ import type { ProductDetail } from "@/lib/api/types"
  */
 
 /**
- * The number only. The currency is rendered separately, smaller, beside it.
+ * The server's `formatted` string, rendered as-is.
  *
- * Prices are formatted by the shared `formatMoneyMajor` (@nest/types).
- * This used to be a local `Math.round`, so a product priced at 14999
- * piastres — 149.99 EGP — showed as **150 EGP** here while the cart, the
- * checkout quote and the order confirmation all said 149.99; the shared
- * card had the same bug. Fractions appear only when there are any:
- * whole-pound prices still render as `280` and not `280.00`.
- *
- * ## What this still is not
- *
- * `MONEY-MODEL.md` says the server produces `formatted` precisely so no client
- * re-derives a price, and this is still a client re-deriving one — the view
- * model divides `pricing.basePrice.amount` by 100 and throws the formatted
- * string away. The number is now right; the layering is not. Using `formatted`
- * means giving up the design where the amount is large and the currency small
- * beside it, which is a design decision and not this pass's to take.
+ * This used to be `formatMoneyMajor` of the divided amount — a client
+ * re-deriving a display string the server had already produced, which is
+ * exactly what MONEY-MODEL.md forbids, and the reason this page said
+ * "380 EGP" while the cart said "380.00 EGP" for the same product. The
+ * adapter now carries `basePriceFormatted` / `salePriceFormatted` through
+ * from `pricing.*.formatted`, and the visible block renders them; the
+ * divided numbers stay only because the JSON-LD needs schema.org `price`
+ * as a number. The trade-off the old comment flagged is real and was
+ * taken deliberately: the amount and the currency are one string now, so
+ * the "EGP" is no longer set smaller beside a large amount — parsing
+ * `formatted` apart to keep that design would reintroduce the violation.
+ * Visible consequence: prices render as "380.00 EGP", matching the cart.
  */
 
 /**
@@ -179,6 +175,22 @@ export default async function ProductDetailPage(props: { params: Promise<{ slug:
 
     basePrice: detail.pricing.basePrice.amount / 100,
     salePrice: detail.pricing.salePrice === null ? null : detail.pricing.salePrice.amount / 100,
+    /*
+     * The display strings, straight from the server — NOT re-derived.
+     *
+     * `basePrice`/`salePrice` above are numbers because the JSON-LD this
+     * page emits needs schema.org `price` as a number. But the VISIBLE price
+     * used to be `formatMoneyMajor` of those numbers, which threw the
+     * server's `formatted` away and re-derived a display string — the exact
+     * layering violation MONEY-MODEL.md forbids, and the reason the product
+     * page said "380 EGP" while the cart said "380.00 EGP" for the same
+     * product. The visible block now renders `formatted` (which already
+     * carries the currency), so page, cart and checkout agree by
+     * construction. Visible change: prices gain the ".00" the cart
+     * already showed.
+     */
+    basePriceFormatted: detail.pricing.basePrice.formatted,
+    salePriceFormatted: detail.pricing.salePrice === null ? null : detail.pricing.salePrice.formatted,
     stockOnHand: detail.stockOnHand,
     availableStock: detail.stockOnHand,
     // Not divided — see the note in `lib/api/view-model.ts`. The API's
@@ -352,15 +364,15 @@ export default async function ProductDetailPage(props: { params: Promise<{ slug:
             {product.salePrice ? (
               <div className="flex items-end gap-3 flex-wrap">
                 <span className="text-4xl lg:text-5xl font-black text-primary leading-none tracking-tight">
-                  {formatMoneyMajor(product.salePrice)} <span className="text-xl font-bold">EGP</span>
+                  {product.salePriceFormatted}
                 </span>
                 <span className="text-lg font-medium text-foreground-subtle line-through leading-relaxed mb-1">
-                  {formatMoneyMajor(product.basePrice)} EGP
+                  {product.basePriceFormatted}
                 </span>
               </div>
             ) : (
               <span className="text-4xl lg:text-5xl font-black text-foreground leading-none tracking-tight">
-                {formatMoneyMajor(product.basePrice)} <span className="text-xl font-bold">EGP</span>
+                {product.basePriceFormatted}
               </span>
             )}
             
