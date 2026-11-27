@@ -992,6 +992,18 @@ P3 ×3 = 14 findings**.
   exit 0 for `@nest/types`, `@nest/ui`, storefront, admin. Runtime against
   the live demo: screwdriver page renders `380` (not `380.00`); the
   1.50 EGP capacitor renders `1.50` (the old card showed `2`).
+  Full-Jest follow-up (2026-11-27, after the first full run on this
+  branch): the repo-wide money guard
+  (`apps/api/test/infrastructure/money-formatting.spec.ts`) failed on
+  this change — its allowlist still covered the old ProductTable
+  `money()` closing line (`})} EGP\``) and the PDP's three
+  `formatPrice` renderings, which F-SF-09 removed. The guard is
+  checked in both directions, so the fix is the guard's own workflow:
+  the ProductTable allowance now covers the new line
+  (`` `${formatMoneyMinor(minor)} EGP` ``) with an updated reason,
+  and the three stale PDP allowances are deleted with their lines.
+  The guard passes 4/4 after the update; the full suite was re-run
+  clean after it (see the final report).
 
 ### F-SH-06 — ~35 of ~65 `ui` exports are dead; the barrel ships an unused shadcn starter (P1)
 

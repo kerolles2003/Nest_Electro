@@ -114,12 +114,15 @@ interface Allowance {
 const ALLOWED: readonly Allowance[] = [
   {
     file: 'apps/admin/src/components/products/ProductTable.tsx',
-    snippet: '})} EGP`',
+    snippet: '${formatMoneyMinor(minor)} EGP`',
     why:
       'The admin product DTO returns pricing as raw integers ON PURPOSE — an editor round-trips ' +
       'the value it posts back, and passing it through a display format and back is where a ' +
       'separator or a rounding rule gets to change the number. So this screen is the one place ' +
-      'that must format money itself. It divides by 100 exactly once, in one helper.',
+      'that must format money itself. It formats through the shared `formatMoneyMinor` ' +
+      '(`@nest/types`, F-SH-05): divide by 100 exactly once, fractions only when there are any — ' +
+      'the same rule the storefront uses, and the fix for the old `Math.round` bug that rendered ' +
+      '149.99 as "150".',
   },
   {
     file: 'apps/admin/src/components/coupons/CouponsTable.tsx',
@@ -179,26 +182,6 @@ const ALLOWED: readonly Allowance[] = [
     why:
       'Constructing an empty `Money` for an empty cart. The literal IS the `formatted` field ' +
       'this rule exists to promote, not a hand-formatted amount.',
-  },
-  {
-    file: 'apps/storefront/src/app/products/[slug]/page.tsx',
-    snippet: '{formatPrice(product.salePrice)} <span className="text-xl font-bold">EGP</span>',
-    why:
-      'Arithmetically correct — the view model divides by 100 — but it re-derives what ' +
-      '`Money.formatted` already says, and its `formatPrice` is `Math.round`, so 149.99 EGP ' +
-      'renders as "150 EGP". REPORTED, NOT FIXED: this file has uncommitted work in it that ' +
-      'this session was asked not to touch. It is named here so the exemption is a to-do with ' +
-      'an owner rather than a permanent blessing.',
-  },
-  {
-    file: 'apps/storefront/src/app/products/[slug]/page.tsx',
-    snippet: '{formatPrice(product.basePrice)} EGP',
-    why: 'Same file, same rounding defect, same reason for being reported rather than fixed.',
-  },
-  {
-    file: 'apps/storefront/src/app/products/[slug]/page.tsx',
-    snippet: '{formatPrice(product.basePrice)} <span className="text-xl font-bold">EGP</span>',
-    why: 'Same file, same rounding defect, same reason for being reported rather than fixed.',
   },
   {
     file: 'apps/admin/src/components/settings/ShippingRatesTable.tsx',
