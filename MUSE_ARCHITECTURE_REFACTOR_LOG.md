@@ -139,7 +139,23 @@ lines; packages/ui 25 files / 1,756 lines. Next.js 16.2.4, React 19.2.4.
 - **Fix:** minimal envelope check in `apiFetch` (validate `data` presence /
   shape once, throw `ApiError` on mismatch). No per-endpoint schemas in the
   first pass.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE (with F-AD-03, same commit). Added
+  `assertSuccessEnvelope` to `apps/storefront/src/lib/api/client.ts` and
+  `apps/admin/src/lib/api/client.ts`, called from `apiFetch` (both) and
+  `apiUpload` (admin) after the `>= 400` check. Verified against the API
+  contract (`API-CONTRACT.md` §3) and the controllers: every 2xx is
+  `{ data: … }`, no 204s — the only void endpoint is media destroy, whose
+  call site is typed `Promise<void>` and never reads `data`. So an empty
+  (`null`) body passes, while `undefined` (non-JSON body), arrays,
+  primitives, and objects without `data` throw a typed server `ApiError`
+  naming the path. `safeJson` now returns `undefined` (not `null`) for
+  unparseable bodies so "no body" and "not JSON" stay distinguishable;
+  both `toApiError`s already handle `undefined` safely. Runtime-verified
+  against the live demo API: storefront home 200, product page 200 with the
+  real product rendered, zero "Malformed API response" in the log — the
+  check ran on every `apiFetch` (layout viewer + category tree + cached
+  product fetch) with no false positives. Typechecks: storefront exit 0,
+  admin exit 0.
 
 ### F-SF-07 — Checkout + blog waterfalls (P1)
 
@@ -323,7 +339,11 @@ P2 ×3, P3 ×1**.
 - **Fix:** minimal envelope check in `apiFetch`/`apiUpload` (validate `data`
   presence/shape once, throw `ApiError` on mismatch); start with
   `AdminOrder`, `AdminProduct`, `AdminDashboardStats`.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE (with F-SF-06, same commit — see F-SF-06 for
+  the full verification record). `assertSuccessEnvelope` added to
+  `apps/admin/src/lib/api/client.ts`, called from `apiFetch` and `apiUpload`.
+  Per-endpoint `data` schemas remain a follow-up; the envelope check is the
+  first pass.
 
 ### F-AD-04 — Payment verification: no confirmation, weak amount input, busy-state leak on throw (P1)
 

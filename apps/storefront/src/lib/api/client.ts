@@ -134,8 +134,41 @@ function safeJson(text: string): unknown {
     return JSON.parse(text);
   } catch {
     // A non-JSON body from a non-application layer (proxy, gateway HTML).
-    // `toApiError` turns this into an honest server failure.
-    return null;
+    // `undefined` — deliberately distinct from the `null` an empty body
+    // produces — so the envelope check below can tell "no body" apart from
+    // "a body that is not JSON". `toApiError` turns this into an honest
+    // server failure on the error path.
+    return undefined;
+  }
+}
+
+/**
+ * Minimal runtime validation of the success envelope (F-SF-06).
+ *
+ * The contract (`docs/architecture/API-CONTRACT.md` §3) is that every 2xx
+ * is `{ data: … }`. Verified against the API controllers: no endpoint
+ * returns a 204 or a bare body — the only void endpoint is media destroy,
+ * whose call site is typed `Promise<void>` and never reads `data`. So:
+ *
+ * - `null` (empty body) passes — the void-endpoint case;
+ * - `undefined` (a non-empty body that is not JSON, e.g. a proxy HTML page),
+ *   an array, a primitive, or an object without `data` throws a typed
+ *   server `ApiError` naming the path, instead of letting the page crash on
+ *   an `undefined` property access in render.
+ *
+ * Deliberately envelope-only, not per-endpoint schemas: one check in the
+ * choke point covers every call. Per-endpoint `data` schemas remain a
+ * follow-up.
+ */
+function assertSuccessEnvelope(body: unknown, status: number, path: string): void {
+  if (body === null) return;
+  if (body === undefined || typeof body !== 'object' || Array.isArray(body) || !('data' in body)) {
+    throw new ApiError({
+      kind: 'server',
+      code: 'INTERNAL_ERROR',
+      status,
+      message: `Malformed API response for ${path}: expected a { data } envelope.`,
+    });
   }
 }
 
@@ -230,6 +263,8 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   }
 
   if (result.status >= 400) throw toApiError(result.status, result.body);
+
+  assertSuccessEnvelope(result.body, result.status, path);
 
   return result.body as T;
 }
