@@ -457,7 +457,25 @@ P2 ×3, P3 ×1**.
   (stat tiles + filter chips + `Pagination`); move `fieldErrorsFrom`/`orNull`
   to `src/lib/api/action-utils.ts`; standardize all actions on
   `{ok, error?, fieldErrors?}` and typed-object inputs.
-- **Tests / verification:** (pending)
+- **Tests / verification:** DONE (debounce hook half). New
+  `apps/admin/src/hooks/use-debounced-query-param.ts` owns the debounced
+  search input, the 350 ms effect, the page-reset, and `updateQueryParam`
+  for the other filters; it takes the caller's `startTransition` so the
+  search navigation shares the table's pending state (the tables also
+  transition pagination/filter changes). Migrated all 5 tables that had
+  the pattern — Coupons, Customers, Inventory, ProductTable (`param: 'q'`),
+  Reviews — deleting ~107 lines of copies (two used a `useRef` timer,
+  three a plain effect cleanup; the hook uses the cleanup form). The
+  orders/audit tables use transitions but no debounce, so they are out of
+  scope here. Verified: `pnpm --filter admin type-check` exit 0;
+  `pnpm --filter admin lint` exit 0, 29 warnings (same count as before
+  the change; the remaining warnings in the touched files — unused
+  `Filter`/`ChevronDown`/`Mail`/`Eye` icons, unused `isPending` and
+  `clearAllFilters` in CouponsTable — are pre-existing, verified against
+  HEAD). Runtime check of the debounced search in the running admin is
+  still to be done when the admin dev server is up. `TableShell`,
+  `fieldErrorsFrom`/`orNull` extraction, and action-result-shape
+  standardisation remain open.
 
 ### F-AD-08 — `CategoriesManager`/`BrandsManager` near-duplicates; `ProductForm`/`OrderDetail`/`CouponsTable`/`ProductTable` are god components (P2)
 

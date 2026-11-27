@@ -4,8 +4,9 @@ import { TableScroll } from '@/components/ui/admin';
 import { AdminDialog } from '@/components/ui/admin-dialog';
 
 
-import { useState, useTransition, useEffect, useRef } from 'react';
+import { useState, useTransition } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useDebouncedQueryParam } from '@/hooks/use-debounced-query-param';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Pagination, useToast } from '@nest/ui';
@@ -90,41 +91,18 @@ export function ProductTable({
   const [isPending, startTransition] = useTransition();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<AdminProduct | null>(null);
-  const [searchInput, setSearchInput] = useState(searchParams.get('q') ?? '');
-  const searchDebounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const {
+    input: searchInput,
+    setInput: setSearchInput,
+    value: q,
+    updateQueryParam,
+  } = useDebouncedQueryParam({ param: 'q', basePath: '/products', startTransition });
 
-  const q = searchParams.get('q') ?? '';
   const state = searchParams.get('state') ?? '';
   const categoryId = searchParams.get('category') ?? '';
   const brandId = searchParams.get('brand') ?? '';
   const sort = (searchParams.get('sort') ?? 'updated') as AdminProductSort;
   const hasFilters = q !== '' || state !== '' || categoryId !== '' || brandId !== '';
-
-  useEffect(() => {
-    if (searchInput === q) return;
-    clearTimeout(searchDebounceRef.current);
-    searchDebounceRef.current = setTimeout(() => {
-      const params = new URLSearchParams(searchParams.toString());
-      if (searchInput !== '') params.set('q', searchInput);
-      else params.delete('q');
-      params.set('page', '1');
-      startTransition(() => {
-        router.push(`/products?${params.toString()}`);
-      });
-    }, 350);
-
-    return () => clearTimeout(searchDebounceRef.current);
-  }, [searchInput, q, router, searchParams]);
-
-  const updateQueryParam = (key: string, value: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (value !== '') params.set(key, value);
-    else params.delete(key);
-    if (key !== 'page') params.set('page', '1');
-    startTransition(() => {
-      router.push(`/products?${params.toString()}`);
-    });
-  };
 
   const run = async (
     product: AdminProduct,

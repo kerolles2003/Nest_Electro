@@ -3,8 +3,9 @@
 import { TableScroll } from '@/components/ui/admin';
 
 
-import { useState, useTransition, useEffect } from 'react';
+import { useState, useTransition } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useDebouncedQueryParam } from '@/hooks/use-debounced-query-param';
 import Image from 'next/image';
 import { Pagination } from '@nest/ui';
 import { StatusBadge } from '@/components/ui/status-badge';
@@ -63,42 +64,16 @@ export function ReviewsTable({ reviews, currentPage, totalPages, total, stats }:
   const searchParams = useSearchParams();
   const { addToast } = useToast();
   const [isPending, startTransition] = useTransition();
-  const [searchInput, setSearchInput] = useState(searchParams.get('search') || '');
+  const {
+    input: searchInput,
+    setInput: setSearchInput,
+    value: search,
+    updateQueryParam,
+  } = useDebouncedQueryParam({ basePath: '/reviews', startTransition });
   const [loadingId, setLoadingId] = useState<string | null>(null);
 
-  const search = searchParams.get('search') || '';
   const statusFilter = searchParams.get('status') || '';
   const hasFilters = search || statusFilter;
-
-  useEffect(() => {
-    if (searchInput === search) return;
-    const timer = setTimeout(() => {
-      const params = new URLSearchParams(searchParams.toString());
-      if (searchInput) {
-        params.set('search', searchInput);
-      } else {
-        params.delete('search');
-      }
-      params.set('page', '1');
-      startTransition(() => {
-        router.push(`/reviews?${params.toString()}`);
-      });
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [searchInput, search, router, searchParams]);
-
-  const updateQueryParam = (key: string, value: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (value) {
-      params.set(key, value);
-    } else {
-      params.delete(key);
-    }
-    if (key !== 'page') params.set('page', '1');
-    startTransition(() => {
-      router.push(`/reviews?${params.toString()}`);
-    });
-  };
 
   const handlePageChange = (page: number) => {
     const params = new URLSearchParams(searchParams.toString());
