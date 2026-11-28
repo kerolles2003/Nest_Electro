@@ -908,6 +908,42 @@ P2 ×3, P3 ×1**.
   3 failed — all 21 failures the CSP loading-chunk violations. The
   CSP half of this entry stands: policy text byte-identical to base,
   same chunks, same errors, reproduced on the branch twice.
+- **Blocker A resolution (2026-11-28, branch
+  `muse/frontend-final-blockers`): the CSP half is now FIXED with no
+  policy-text change and no owner security decision.** The three
+  `loading.tsx` files were deleted; the loading UI moved into the
+  dashboard layout as a `<Suspense fallback={<LoadingState
+  title="Loading the console" />}>` around `{children}` (the fallback
+  module already ships in the shell's shared chunk, so no new script is
+  ever loaded for it). Investigated and measured first: (B)
+  `__webpack_nonce__` is dead — Next 16.2.4 builds and serves with
+  Turbopack, whose browser runtime has no nonce hook (zero "nonce" in
+  the served runtime chunk; `loadChunkByUrl` sets only `src`, and it
+  reuses an already-present `<script>` tag when one exists); (B-hoist)
+  statically importing the three boundaries into the shell's client
+  graph DID put their tags in the initial HTML, but WITHOUT the nonce,
+  and rendering them instead of void-referencing them changed nothing
+  (production build DID merge them into the entry chunks with
+  `async: false`, but the e2e suite runs in dev, where the preinit
+  emission stays nonce-less); (C) changing the policy was evaluated and
+  NOT implemented — no approval exists. Admin e2e after the fix: main
+  **32 passed / 1 failed**, unreachable **4 passed / 0 failed** (one
+  unreachable run timed out once at 3/1 under memory pressure — the
+  demo admin was OOM-killed mid-run — and passed 4/4 on re-run). The
+  one remaining main failure (`admin-session-renewal.spec.ts:170`,
+  dead refresh cookie not cleared after a failed renewal) is
+  PRE-EXISTING: a full baseline re-run (15/18) shows the same body
+  error (`toBeFalsy`, `"not.a.valid.token"`) as its primary failure,
+  and the Playwright trace shows the browser reaching `/login` without
+  ever requesting `/session/renew` — a separate session-renewal defect,
+  not a CSP effect and not a regression from this change. Adjacent
+  pre-existing finding (not fixed here): the proxy never runs for the
+  basePath root — `GET /admin` returns 200 with NO
+  `Content-Security-Policy` header and no guard redirect, while every
+  other dashboard route carries the header (dev log shows no
+  `proxy.ts` segment for `GET /`). Regression net: new
+  `dashboard-loading-fallback.spec.tsx` (no `loading.tsx` under
+  `apps/admin/src/app`; the fallback renders its skeleton).
 
 ## Shared-layers findings (auditor report `/tmp/fe-audit/shared.md`, 2026-11-27)
 

@@ -194,3 +194,32 @@ Last updated: 2026-11-22 (autonomous hardening mission).
   worktree (orders queue spec + sign-out spec), so this predates the
   frontend-architecture mission; the policy text is byte-identical to
   the base.
+- **RESOLVED 2026-11-28 (Blocker A, branch `muse/frontend-final-blockers`,
+  no owner security decision needed — the policy text is untouched).**
+  The three `loading.tsx` files were deleted and the loading UI moved
+  into the dashboard layout as a `Suspense` boundary around `{children}`
+  with a `LoadingState` fallback (a module that already ships in the
+  shell's shared chunk, so no new script is ever loaded for it). The
+  mechanism was verified, not assumed: the dev renderer emits the
+  loading chunks' `<script>` tags through React's preinit path WITHOUT
+  the request nonce, and neither a static import of the boundaries into
+  the shell's client graph nor rendering them there moves the tags into
+  the nonce-bearing script set (both tried and measured; in the
+  production build the hoist DID put them in the entry chunks, but the
+  e2e suite runs in dev, where the tags stayed nonce-less).
+  `__webpack_nonce__` was refuted too: Next 16 builds and serves with
+  Turbopack, whose browser runtime has no nonce hook (zero occurrences
+  of "nonce" in the served runtime chunk; its loader sets only `src`).
+  Admin e2e after the fix: main 32 passed / 1 failed, unreachable 4
+  passed / 0 failed. The 1 remaining main failure
+  (`admin-session-renewal.spec.ts:170`, dead refresh cookie not cleared)
+  is PRE-EXISTING — it fails identically on the baseline (verified by a
+  full baseline re-run, 15/18, where its body error is the same
+  `toBeFalsy` failure) — and is a separate session-renewal defect, not
+  a CSP effect. Two adjacent pre-existing findings, found while
+  verifying and NOT fixed here: (1) the proxy never runs for the
+  basePath root, so `GET /admin` is served with NO `Content-Security-
+  Policy` header and no navigation-guard redirect (unauthenticated
+  `curl /admin` returns 200; every other dashboard route carries the
+  header); (2) the `__webpack_nonce__` / hoist dead-ends above, for the
+  record.
