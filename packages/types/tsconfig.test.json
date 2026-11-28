@@ -1,1 +1,1 @@
-{"compilerOptions":{"incremental":false,"module":"commonjs","moduleResolution":"node","noEmit":false,"paths":{"@jest/globals":["../../apps/api/node_modules/@jest/globals"]},"target":"ES2022"},"extends":"./tsconfig.json","include":["src/**/*.ts","jest.config.js"]}
+{"compilerOptions":{"incremental":false,"module":"commonjs","moduleResolution":"node","noEmit":false,"paths":{"@jest/globals":["../../apps/api/node_modules/@jest/globals"]},"target":"ES2022"},"extends":"./tsconfig.json","include":["src/**/*.ts"]}

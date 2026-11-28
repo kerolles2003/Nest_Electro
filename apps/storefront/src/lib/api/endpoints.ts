@@ -223,15 +223,6 @@ export function getRelatedProducts(slug: string): Promise<Envelope<ProductListIt
   });
 }
 
-/**
- * Autocomplete: up to 8 lightweight results, anchored PREFIX match on name and
- * SKU. Makers search by part number, so SKU is matched first-class.
- *
- * Deliberately NOT revalidated for as long as the rest: a search-as-you-type
- * box that lags a rename by a minute is fine; one that lags it by an hour looks
- * broken.
- */
-
 // --- categories and brands --------------------------------------------------
 
 /** Flat, every active category. Use `getCategoryTree` for navigation. */

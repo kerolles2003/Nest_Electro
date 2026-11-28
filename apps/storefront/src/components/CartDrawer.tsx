@@ -27,7 +27,9 @@ import type { CartLine } from '@/lib/api/types';
  * ordered when the two differ, so it is what the notice states.
  */
 export function CartDrawer() {
-  const { isCartOpen, closeCart } = useUIStore();
+  // Selectors, not a whole-store subscription (SF-F-04).
+  const isCartOpen = useUIStore((s) => s.isCartOpen);
+  const closeCart = useUIStore((s) => s.closeCart);
   const { cart, busy, error, setQuantity, remove } = useCart();
 
   if (!isCartOpen) return null;

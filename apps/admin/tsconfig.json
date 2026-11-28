@@ -46,7 +46,9 @@
     ".next-e2e/dev/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    "test-support",
+    "**/__tests__"
   ],
   "extends": "../../tsconfig.base.json"
 }

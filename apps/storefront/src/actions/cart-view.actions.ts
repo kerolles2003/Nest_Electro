@@ -1,5 +1,6 @@
 'use server';
 
+import { formatMoneyMinor } from '@nest/types';
 import { revalidatePath } from 'next/cache';
 import { tryApi } from '@/lib/api/client';
 import * as api from '@/lib/api/endpoints';
@@ -53,7 +54,12 @@ function emptyCart(): Cart {
     items: [],
     itemCount: 0,
     totalQuantity: 0,
-    itemsSubtotal: { amount: 0, currency: 'EGP', formatted: '0.00 EGP' },
+    // The display string comes from the shared money module, like the
+    // API's own `formatted` (`'380.00'`, no currency suffix — the currency
+    // lives in the `currency` field). It used to be the hardcoded
+    // `'0.00 EGP'`, so an empty basket's subtotal read differently from
+    // every priced basket's (SF-F-09).
+    itemsSubtotal: { amount: 0, currency: 'EGP', formatted: formatMoneyMinor(0) },
     currency: 'EGP',
     hasBlockingIssues: false,
     updatedAt: null,

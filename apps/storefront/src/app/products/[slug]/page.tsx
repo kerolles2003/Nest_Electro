@@ -5,6 +5,7 @@ import * as api from "@/lib/api/endpoints"
 import { ApiError } from "@/lib/api/errors"
 import { imageUrl } from "@/lib/images"
 import { toProductCard } from "@/lib/api/view-model"
+import { toMajor } from '@nest/types';
 import { notFound } from "next/navigation"
 import { Metadata } from "next"
 import { Star, Check, X, Heart } from "lucide-react"
@@ -173,8 +174,23 @@ export default async function ProductDetailPage(props: { params: Promise<{ slug:
       height: image.height,
     })),
 
-    basePrice: detail.pricing.basePrice.amount / 100,
-    salePrice: detail.pricing.salePrice === null ? null : detail.pricing.salePrice.amount / 100,
+    // Minor units → major units through the shared `toMajor`, the one
+    // conversion place (SF-F-07) — the page used to divide inline, and the
+    // discount percentage was computed in the JSX from those divided
+    // numbers. The percentage is a ratio of MINOR amounts here, so it is
+    // exact regardless of display rounding; `null` when there is no sale.
+    basePrice: toMajor(detail.pricing.basePrice.amount),
+    salePrice: detail.pricing.salePrice === null ? null : toMajor(detail.pricing.salePrice.amount),
+    discountPercent:
+      detail.pricing.salePrice !== null &&
+      detail.pricing.basePrice.amount > 0 &&
+      detail.pricing.salePrice.amount < detail.pricing.basePrice.amount
+        ? Math.round(
+            ((detail.pricing.basePrice.amount - detail.pricing.salePrice.amount) /
+              detail.pricing.basePrice.amount) *
+              100,
+          )
+        : null,
     /*
      * The display strings, straight from the server — NOT re-derived.
      *
@@ -281,9 +297,9 @@ export default async function ProductDetailPage(props: { params: Promise<{ slug:
           <div className="aspect-[4/5] bg-card rounded-3xl flex items-center justify-center p-8 border border-border/50 relative overflow-hidden group shadow-sm">
             {/* Badges inside Image */}
             <div className="absolute left-5 top-5 z-10 flex flex-col gap-2">
-              {product.salePrice && product.basePrice > product.salePrice && (
+              {product.discountPercent !== null && (
                 <div className="bg-danger text-white text-[12px] font-black px-2.5 py-1 rounded-sm shadow-sm flex items-center gap-1 tracking-wide">
-                  -{Math.round(((product.basePrice - product.salePrice) / product.basePrice) * 100)}%
+                  -{product.discountPercent}%
                 </div>
               )}
               {hasStock ? (
