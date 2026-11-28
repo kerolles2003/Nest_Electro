@@ -40,15 +40,15 @@ fixed or honestly bounded:
    tsconfig, `packages/types`/`config` had no type-check at all, and
    the admin carried 20 `any`s. All five type-check gates now pass.
 
-## Findings inventory — 38 total
+## Findings inventory — 39 total
 
 | Severity | Count | Implemented | Deferred / owner decision |
 |---|---|---|---|
-| P0 | 5 | 4 (SF-01, AD-02, SH-02 + SH-01 minimal step) | 1 (AD-01: Phase 8 migration, D-08) |
+| P0 | 6 | 4 (SF-01, AD-02, SH-02 + SH-01 minimal step) | 2 (AD-01: Phase 8 migration, D-08; AD-11: admin CSP defect, D-14 — pre-existing) |
 | P1 | 16 | 15 | 1 partial (SF-03: blog backend, D-07) |
 | P2 | 11 | 9 | 2 partial (SH-08 token unification; SH-09 dark-mode scope, D-13) |
 | P3 | 6 | 6 | 0 |
-| **Total** | **38** | **34 + 3 partial** | **—** |
+| **Total** | **39** | **34 + 3 partial** | **—** |
 
 "Implemented" means the fix is in the branch and verified.
 "Partial" means the safe frontend step is done and the remainder is a
@@ -63,6 +63,7 @@ documented migration path or an owner decision — not silently dropped.
 | F-AD-02 | Dead `revalidatePath('/admin/…')` masked by local-state copies + `window.location.reload()` | Paths fixed; tables read server props; `router.refresh()` |
 | F-SH-01 | Shared types hold the dead legacy model; live contract hand-copied twice, already disagreeing | Reconciled vs served OpenAPI (`hasPrev`, `emailVerified`); legacy enums `@deprecated`; badge map fixed |
 | F-SH-02 | Shared CSP unreachable through the package; both proxies bypass with `../../../` | `"./csp"` export added; both proxies import `@nest/config/csp` |
+| F-AD-11 | CSP `strict-dynamic` blocks Next.js's own `loading.tsx` chunks in the admin; sign-out menu never opens | **Pre-existing, verified on the base** (`ae0e27f` worktree, same errors); any fix changes the approved CSP — owner decision D-14 |
 
 ### P1 — maintainability / scalability / reliability
 
@@ -91,7 +92,7 @@ documented migration path or an owner decision — not silently dropped.
 |---|---|---|
 | F-SF-08 | Duplicated SearchBars, cart-line renderers, product rails | One SearchBar; shared `lineNotice()` + `SectionHeading`; renderers/rails NOT merged (layouts genuinely differ) |
 | F-SF-09 | God components with inner components | Premise false for the named files (helpers already module-level); `buildUrlExcluding` deleted; PDP uses server `formatted` price |
-| F-SF-11 | Theme system unwired; toggle had zero consumers; persisted theme never applied | Toggle wired; blocking init script; side effect out of the `set()` updater |
+| F-SF-11 | Theme system unwired; toggle had zero consumers; persisted theme never applied | Toggle wired; cookie-read server render (no inline script — see log); side effect out of the `set()` updater |
 | F-SF-13 | Contact form is a mailto hand-off with weak a11y | Labels/ids, `aria-describedby`, `aria-invalid`, `role="status"`, `noValidate`; backend is D-06 |
 | F-AD-07 | Same search/filter/pagination skeleton in 7 tables | `use-debounced-query-param` hook; 5 tables migrated, ~107 lines deleted |
 | F-AD-08 | Near-duplicate taxonomy managers; god components | Shared `slugify`/`Stat`/`Chip`/field classes; `PaymentVerificationPanel` + `CouponForm` extracted; generic manager REJECTED (domain rules differ) |
