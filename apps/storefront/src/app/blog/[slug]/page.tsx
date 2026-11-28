@@ -1,6 +1,8 @@
 import { serializeJsonLd } from '@/lib/safe-content';
 import { headers } from 'next/headers';
 import { getCachedBlogPostBySlug } from "@/lib/services";
+import { isSupabaseConfigured } from '@/lib/supabase';
+import { logger } from '@/lib/logger';
 import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import Image from "next/image";
@@ -9,8 +11,32 @@ import { generateBreadcrumbJsonLd } from "@/lib/json-ld";
 import { SITE_URL } from "@nest/config/constants";
 import { BlogContent } from "@/components/blog/BlogContent";
 import { RelatedPosts } from "@/components/blog/RelatedPosts";
+import { BlogUnavailable } from "@/components/blog/BlogUnavailable";
 
 export const revalidate = 3600;
+
+/**
+ * One place for the lookup-failure logging both `generateMetadata` and the
+ * page share, so the two cannot drift. Same split as `/blog`: the
+ * unconfigured state warns (it is the designed steady state of a blog with
+ * no backend, and error-level would log once per request and trip the e2e
+ * browser-health fixture), while a configured backend that fails errors.
+ */
+function logBlogPostLookupFailure(
+  event: "blog.post.metadata" | "blog.post",
+  slug: string,
+  error: unknown,
+): void {
+  const detail = {
+    slug,
+    error: error instanceof Error ? error.message : String(error),
+  };
+  if (isSupabaseConfigured()) {
+    logger.error(`${event}.failed`, detail);
+  } else {
+    logger.warn(`${event}.unconfigured`, detail);
+  }
+}
 
 function formatDate(iso: string | null) {
   if (!iso) return "";
@@ -25,7 +51,19 @@ export async function generateMetadata(
   props: { params: Promise<{ slug: string }> }
 ): Promise<Metadata> {
   const params = await props.params;
-  const post = await getCachedBlogPostBySlug(params.slug);
+  let post: Awaited<ReturnType<typeof getCachedBlogPostBySlug>>;
+  try {
+    post = await getCachedBlogPostBySlug(params.slug);
+  } catch (error) {
+    // Supabase unconfigured (or the query failed): the page below renders
+    // the honest unavailable state, so the metadata must not throw the
+    // whole route into a 500 either. This is NOT "post not found" — a
+    // missing post still returns the "Post Not Found" title below.
+    // Logging follows the same split as `/blog`: unconfigured warns (a
+    // deployment state), configured-but-broken errors (a real defect).
+    logBlogPostLookupFailure("blog.post.metadata", params.slug, error);
+    return { title: "Blog Unavailable | Nest Electronics" };
+  }
 
   if (!post) {
     return { title: "Post Not Found" };
@@ -69,7 +107,22 @@ export default async function BlogPostPage(
   const nonce = (await headers()).get('x-nonce') ?? undefined;
   const params = await props.params;
 
-  const post = await getCachedBlogPostBySlug(params.slug);
+  let post: Awaited<ReturnType<typeof getCachedBlogPostBySlug>>;
+  try {
+    post = await getCachedBlogPostBySlug(params.slug);
+  } catch (error) {
+    // Same fail-soft as `/blog` (D-07): Supabase unconfigured or the query
+    // failed, so no post could be loaded at all. Render the honest
+    // unavailable state instead of a 500. A post that genuinely does not
+    // exist still takes the `notFound()` branch below — the two cases are
+    // different, and only the lookup failure lands here.
+    logBlogPostLookupFailure("blog.post", params.slug, error);
+    return (
+      <div className="container-nest py-10">
+        <BlogUnavailable />
+      </div>
+    );
+  }
 
   if (!post) {
     notFound();

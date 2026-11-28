@@ -6,21 +6,27 @@
  * no author in the API to move it to — migrating it means designing a content
  * domain first, which is a feature and not a migration.
  *
- * What you will see if you open it: the QA crawl found **five broken images**
- * here at every viewport width, and they are still broken. The route renders,
- * the copy is real, the pictures are not.
+ * What you will see if you open it without Supabase configured: the
+ * honest unavailable state (`BlogUnavailable`) — the page answers 200 and
+ * says the blog cannot be loaded, instead of the 500 `createClient()`
+ * used to throw (D-07). With Supabase configured the route renders, the
+ * copy is real, and the QA crawl found **five broken images** here at every
+ * viewport width — they are still broken.
  *
  * So: this file is not an example of how routes in this application fetch data.
  * `products/[slug]/page.tsx` is. Do not copy this one.
  */
 import { getServices } from "@/lib/services";
+import { isSupabaseConfigured } from "@/lib/supabase";
+import { logger } from "@/lib/logger";
 import { searchParamsCache } from "./search-params";
-import { BlogFilters } from "@nest/types";
+import { BlogFilters, BlogPost, PaginatedResult } from "@nest/types";
 import Link from "next/link";
 import { Metadata } from "next";
 import { BlogHero } from "@/components/blog/BlogHero";
 import { CategoryPills } from "@/components/blog/CategoryPills";
 import { BlogCard } from "@/components/blog/BlogCard";
+import { BlogUnavailable } from "@/components/blog/BlogUnavailable";
 
 export const revalidate = 3600;
 
@@ -56,8 +62,31 @@ export default async function BlogPage(
   const searchParams = await props.searchParams;
   const parsedParams = searchParamsCache.parse(searchParams);
 
-  const { blogService } = await getServices();
-
+  /*
+   * The blog is the last Supabase surface, and Supabase is unconfigured in
+   * the e2e environment (and in any deployment without blog credentials):
+   * `getServices()` throws from `createClient()` before a single query
+   * runs, which used to turn the whole page into a 500. A configured-but-
+   * broken Supabase fails the same way one step later (`listPosts` throws
+   * on a query error). Either way there is nothing to render — so render
+   * the honest unavailable state instead of the error. It is deliberately
+   * NOT the "No posts found" empty state below: that one means the service
+   * answered and the filters matched nothing. No fake posts, no silent
+   * empty list.
+   *
+   * Logging, split by cause so the level means something: "unconfigured"
+   * is a deployment state, not a defect — it warns, because error-level
+   * here would log once per request (every crawl of /blog) and trip the
+   * e2e browser-health fixture, which treats any console.error during a
+   * test as a broken page. "Configured but the query failed" is a real
+   * defect and errors. The level is how an operator tells the two apart.
+   *
+   * Caching note: this route sets `revalidate = 3600`, so a production
+   * build may serve the unavailable render for up to an hour after the
+   * blog backend appears. That is accepted because the backend arriving
+   * ships with a redeploy, which invalidates the cache; if the blog ever
+   * becomes a live domain, revisit this with the migration (D-07).
+   */
   const filters: BlogFilters = {
     category: parsedParams.category ?? undefined,
     tag: parsedParams.tag ?? undefined,
@@ -66,14 +95,36 @@ export default async function BlogPage(
 
   const page = parsedParams.page;
   const limit = 9;
-  // The list, the category filter options and the tag filter options are
-  // independent queries — run them concurrently instead of three sequential
-  // round-trips before first paint.
-  const [result, categories, tags] = await Promise.all([
-    blogService.listPosts(filters, limit, page),
-    blogService.getAllCategories(),
-    blogService.getAllTags(),
-  ]);
+
+  let result: PaginatedResult<BlogPost>;
+  let categories: string[];
+  let tags: string[];
+  try {
+    const { blogService } = await getServices();
+
+    // The list, the category filter options and the tag filter options are
+    // independent queries — run them concurrently instead of three sequential
+    // round-trips before first paint.
+    [result, categories, tags] = await Promise.all([
+      blogService.listPosts(filters, limit, page),
+      blogService.getAllCategories(),
+      blogService.getAllTags(),
+    ]);
+  } catch (error) {
+    const detail = {
+      error: error instanceof Error ? error.message : String(error),
+    };
+    if (isSupabaseConfigured()) {
+      logger.error("blog.list.failed", detail);
+    } else {
+      logger.warn("blog.list.unconfigured", detail);
+    }
+    return (
+      <div className="container-nest section-gap">
+        <BlogUnavailable />
+      </div>
+    );
+  }
 
   const totalPages = Math.max(result.totalPages, 1);
   const currentParams: Record<string, string | null | undefined> = {

@@ -44,6 +44,13 @@ const ROUTES = [
   '/forgot-password',
   '/wishlist',
   '/contact',
+  /*
+   * `/blog` (Blocker B): the route used to 500 when Supabase was
+   * unconfigured, so it never reached these invariants at all. It now
+   * renders the honest unavailable state with its own <h1>, and belongs
+   * in the list like any other customer route.
+   */
+  '/blog',
 ];
 
 const PHONE = { width: 360, height: 780 };

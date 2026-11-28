@@ -71,6 +71,18 @@ Last updated: 2026-11-22 (autonomous hardening mission).
 - **Safest temporary behavior:** No change made autonomously; current behaviour preserved.
 - **Work that continues:** Everything; the blog is outside the commerce scope.
 - **Blocks:** Nothing for dev/staging; a known storefront wart for production.
+- **Update — Blocker B, 2026-11-28 (`muse/frontend-final-blockers`):** option (a)
+  was implemented as the interim behaviour, not as a decision on the blog
+  model: when Supabase is unconfigured (or a blog query fails), `/blog` and
+  `/blog/[slug]` now answer 200 with an honest "blog currently unavailable"
+  notice (`BlogUnavailable`) instead of a 500 — no fake posts, no silent
+  empty list, and the failure is logged server-side. The underlying question
+  above is STILL OPEN: whether the blog gets a real model in the API, a
+  configured Supabase project, or is removed from navigation. The fail-soft
+  decides none of that; it only stops the unconfigured state from looking
+  like a server error. `e2e/blog-unavailable.spec.ts` pins the unconfigured
+  behaviour and must be replaced by a live-blog spec if Supabase is ever
+  configured for e2e.
 
 ## D-08 — Phase-8 domains (coupons, reviews) scope
 
