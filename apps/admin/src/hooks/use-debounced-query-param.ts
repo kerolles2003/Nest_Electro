@@ -20,6 +20,46 @@ import { useRouter, useSearchParams } from 'next/navigation';
  * reads. `basePath` is a ROUTE path (`/products`), never a URL — `basePath`
  * (`/admin`) is not part of it, the same convention `revalidatePath` uses.
  */
+/**
+ * The next query string for a debounced search push — pure, so it is
+ * unit-testable without rendering the hook. An empty search deletes the
+ * param; any search (or filter) change resets `page` to 1.
+ */
+export function buildDebouncedParams(
+  current: URLSearchParams,
+  param: string,
+  input: string,
+): URLSearchParams {
+  const params = new URLSearchParams(current.toString());
+
+  if (input !== '') params.set(param, input);
+  else params.delete(param);
+
+  params.set('page', '1');
+
+  return params;
+}
+
+/**
+ * The next query string for a non-search filter change — pure, for the same
+ * reason. Changing a filter resets `page` to 1; changing `page` itself does
+ * not (it IS the page change).
+ */
+export function buildUpdatedParams(
+  current: URLSearchParams,
+  key: string,
+  value: string,
+): URLSearchParams {
+  const params = new URLSearchParams(current.toString());
+
+  if (value !== '') params.set(key, value);
+  else params.delete(key);
+
+  if (key !== 'page') params.set('page', '1');
+
+  return params;
+}
+
 export function useDebouncedQueryParam(options: {
   /** URL key for the search text. Defaults to `'search'`. */
   param?: string;
@@ -45,24 +85,25 @@ export function useDebouncedQueryParam(options: {
   const value = searchParams.get(param) ?? '';
 
   /*
-   * The box follows the URL when the URL moves underneath it (back/forward
-   * navigation, or another control changing the same param). Without this the
-   * list follows the URL while the box keeps showing stale text. Keyed on
-   * `value` only: while typing, `value` has not changed yet, so typing is
-   * never clobbered; when the debounce pushes, `value` catches up to `input`
-   * and the set is a no-op.
+   * Render-phase adjustment (the documented React pattern for syncing state
+   * from a prop): when the URL moves underneath the box — back/forward
+   * navigation, or another control changing the same param — re-seed the box
+   * from it. Keyed on `value` only: while typing, `value` has not changed
+   * yet, so typing is never clobbered; when the debounce pushes, `value`
+   * catches up to `input` and the adjustment is a no-op. (A `useEffect`
+   * setState here trips react-hooks/set-state-in-effect and can cascade
+   * renders, so the adjustment happens during render instead.)
    */
-  useEffect(() => {
+  const [prevValue, setPrevValue] = useState(value);
+  if (prevValue !== value) {
+    setPrevValue(value);
     setInput(value);
-  }, [value]);
+  }
 
   useEffect(() => {
     if (input === value) return;
     const timer = setTimeout(() => {
-      const params = new URLSearchParams(searchParams.toString());
-      if (input !== '') params.set(param, input);
-      else params.delete(param);
-      params.set('page', '1');
+      const params = buildDebouncedParams(searchParams, param, input);
       startTransition(() => {
         router.push(`${basePath}?${params.toString()}`);
       });
@@ -72,10 +113,7 @@ export function useDebouncedQueryParam(options: {
 
   const updateQueryParam = useCallback(
     (key: string, value: string) => {
-      const params = new URLSearchParams(searchParams.toString());
-      if (value !== '') params.set(key, value);
-      else params.delete(key);
-      if (key !== 'page') params.set('page', '1');
+      const params = buildUpdatedParams(searchParams, key, value);
       startTransition(() => {
         router.push(`${basePath}?${params.toString()}`);
       });

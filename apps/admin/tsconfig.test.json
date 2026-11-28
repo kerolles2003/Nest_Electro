@@ -1,0 +1,1 @@
+{"compilerOptions":{"incremental":false,"jsx":"react-jsx","module":"commonjs","moduleResolution":"node","noEmit":false,"paths":{"@/*":["./src/*"],"@jest/globals":["../../apps/api/node_modules/@jest/globals"]},"plugins":[],"target":"ES2022"},"extends":"./tsconfig.json","include":["src/**/*.ts","src/**/*.tsx","test-support/**/*.ts","jest.config.js"]}
