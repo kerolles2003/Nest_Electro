@@ -17,17 +17,17 @@
 > report §1–2.
 
 - **Branch:** `muse/frontend-architecture-hardening`
-- **HEAD:** `9146965` (verification HEAD; audit HEAD was `376aeb2`,
-  "docs: correct HEAD references in the final report")
+- **HEAD:** `e11199d` (docs commit — this report's reconciliation; code
+  HEAD `9146965`, audit HEAD `376aeb2`)
 - **Base:** `ae0e27f` (HEAD of `muse/autonomous-hardening`; tree identical to
   `phase-1-2-overnight` tip `5a1fd5c`)
 - **Working tree:** clean except the intentionally untracked
   `MUSE_FINAL_GITHUB_HANDOFF_REVIEW.md` (frozen PR handoff — never staged,
   committed or discarded) and `apps/mobile/` (Flutter — out of scope,
   never staged). All other branches untouched. No push, merge or deploy
-  was performed — local commits only (**50 commits** on the branch: 45
-  audit + 5 verification).
-- **Diff vs base:** **180 files changed, +7,389 / −2,581** (audit HEAD
+  was performed — local commits only (**50 commits** of code on the branch: 45
+  audit + 5 verification; plus this docs commit `e11199d`).
+- **Diff vs base (code HEAD `9146965`):** **180 files changed, +7,389 / −2,581** (audit HEAD
   `376aeb2`: 143 files, +4,805 / −2,547).
 - **Date:** 2026-11-27/28. All verification below was run on this branch
   at this HEAD unless a baseline is named.
@@ -202,9 +202,10 @@ correct for a controlled form and was left alone.
 
 ## 9. Files refactored
 
-**50 commits, 180 files, +7,389 / −2,581** vs `ae0e27f` (audit HEAD
-`376aeb2`: 43→45 commits, 142→143 files, +4,451→+4,805 / −2,547; the
-verification added 5 commits, 37 files, +2,584 / −34). Full list:
+**50 commits, 180 files, +7,389 / −2,581** vs `ae0e27f` at code HEAD
+`9146965` (audit HEAD `376aeb2`: 43→45 commits, 142→143 files,
++4,451→+4,805 / −2,547; the verification added 5 commits, 37 files,
++2,584 / −34). Full list:
 `git diff --name-only ae0e27f HEAD`. By area:
 
 - **Storefront (largest):** `app/layout.tsx` (parallel fetch, server
@@ -358,15 +359,16 @@ frontend-only fix, and none was faked.
 ## 14. Branch + HEAD
 
 - Branch: `muse/frontend-architecture-hardening`
-- HEAD: `9146965` (verification HEAD). Audit code HEAD: `9b20edd`
+- HEAD: `e11199d` (docs commit). Audit code HEAD: `9b20edd`
   (docs: record pre-existing admin CSP defect (F-AD-11, D-14)); audit
   report commit `e8608a2`; audit HEAD `376aeb2` (docs: correct HEAD
-  references). The code at `9b20edd` is what the audit verified; the
-  verification re-ran the gates at `9146965`.
+  references). Verification code HEAD: `9146965`. The code at `9b20edd`
+  is what the audit verified; the verification re-ran the gates at
+  `9146965`.
 - Base: `ae0e27f` (tree identical to `phase-1-2-overnight` tip `5a1fd5c`)
-- **50 commits** (45 audit + 5 verification), all local. No push, merge
-  or deploy. Previous branches untouched (`main`,
-  `phase-1-2-overnight`, `flutter-app`,
+- **50 commits** of code (45 audit + 5 verification), all local, plus
+  this docs commit `e11199d`. No push, merge or deploy. Previous branches
+  untouched (`main`, `phase-1-2-overnight`, `flutter-app`,
   `muse/full-admin-redesign-product-catalog`,
   `muse/autonomous-hardening`).
 
@@ -379,5 +381,6 @@ $ git status --short
 ```
 
 Clean except the two intentionally untracked items (see the header).
-`git diff --stat ae0e27f HEAD`: **180 files changed, +7,389 / −2,581**
-(audit HEAD `376aeb2`: 143 files, +4,805 / −2,547).
+`git diff --stat ae0e27f HEAD` at code HEAD `9146965`: **180 files
+changed, +7,389 / −2,581** (audit HEAD `376aeb2`: 143 files, +4,805 /
+−2,547).

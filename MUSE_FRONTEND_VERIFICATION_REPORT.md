@@ -1,7 +1,7 @@
 # Frontend Verification Report — Nest Electro (web)
 
 - **Branch:** `muse/frontend-architecture-hardening`
-- **HEAD verified:** `9146965` ("test(verify): money guard follows the verification changes")
+- **HEAD verified (code):** `9146965` ("test(verify): money guard follows the verification changes") — this report itself was committed as `e11199d` (docs only). All numbers below describe the code HEAD `9146965` unless noted.
 - **Base:** `ae0e27f` (HEAD of `muse/autonomous-hardening`; tree identical to
   `phase-1-2-overnight` tip `5a1fd5c`)
 - **Audit HEAD (the work under verification):** `376aeb2` (45 commits,
@@ -438,7 +438,7 @@ repo. Corrected in `MUSE_FRONTEND_FINAL_ENGINEERING_REPORT.md` (see the
 - `9146965` — test(verify): money guard follows the verification changes
   (1 file)
 - (this report + the final-report reconciliation + the refactor-log
-  update: one docs commit to follow)
+  update: docs commit `e11199d`, after the code HEAD)
 
 No push, merge, deploy, or change to the frozen PR branch, `main`,
 `phase-1-2-overnight`, `flutter-app`, `muse/full-admin-redesign-product-catalog`,
