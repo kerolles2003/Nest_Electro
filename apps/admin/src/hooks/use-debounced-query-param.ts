@@ -44,6 +44,18 @@ export function useDebouncedQueryParam(options: {
   const [input, setInput] = useState(() => searchParams.get(param) ?? '');
   const value = searchParams.get(param) ?? '';
 
+  /*
+   * The box follows the URL when the URL moves underneath it (back/forward
+   * navigation, or another control changing the same param). Without this the
+   * list follows the URL while the box keeps showing stale text. Keyed on
+   * `value` only: while typing, `value` has not changed yet, so typing is
+   * never clobbered; when the debounce pushes, `value` catches up to `input`
+   * and the set is a no-op.
+   */
+  useEffect(() => {
+    setInput(value);
+  }, [value]);
+
   useEffect(() => {
     if (input === value) return;
     const timer = setTimeout(() => {

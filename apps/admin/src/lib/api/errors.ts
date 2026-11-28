@@ -85,7 +85,7 @@ function kindFor(status: number, code: string): ApiErrorKind {
   // A status this console has no rule for. Treated as a server failure rather
   // than as success, because the alternative is rendering a page from a body
   // that is an error envelope.
-  return code === '' ? 'server' : 'server';
+  return 'server';
 }
 
 function fieldErrors(details: unknown): FieldError[] {

@@ -6,6 +6,7 @@ import { logAdminAction } from '@/lib/audit/log-action'
 import { logger } from '@/lib/logger'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
+import { strictFormNumber } from '@/lib/api/number-input'
 
 const couponSchema = z.object({
   code: z.string().min(1, 'Code is required').max(50),
@@ -26,7 +27,7 @@ export async function createCouponAction(formData: FormData) {
   const raw = {
     code: (formData.get('code') as string)?.trim().toUpperCase(),
     type: formData.get('type') as string,
-    value: parseFloat(formData.get('value') as string) || 0,
+    value: strictFormNumber(formData, 'value'),
     min_order: formData.get('min_order') ? parseFloat(formData.get('min_order') as string) : null,
     max_discount: formData.get('max_discount') ? parseFloat(formData.get('max_discount') as string) : null,
     usage_limit: formData.get('usage_limit') ? parseInt(formData.get('usage_limit') as string, 10) : null,
@@ -95,7 +96,7 @@ export async function updateCouponAction(formData: FormData) {
   const raw = {
     code: (formData.get('code') as string)?.trim().toUpperCase(),
     type: formData.get('type') as string,
-    value: parseFloat(formData.get('value') as string) || 0,
+    value: strictFormNumber(formData, 'value'),
     min_order: formData.get('min_order') ? parseFloat(formData.get('min_order') as string) : null,
     max_discount: formData.get('max_discount') ? parseFloat(formData.get('max_discount') as string) : null,
     usage_limit: formData.get('usage_limit') ? parseInt(formData.get('usage_limit') as string, 10) : null,

@@ -126,7 +126,9 @@ async function send(
     throw toNetworkError(cause);
   }
 
-  // 204 and empty bodies are legitimate; asking for JSON would throw.
+  // An empty body is passed through as `null` — asking for JSON would throw.
+  // The envelope check rejects it with a typed error: no endpoint returns
+  // an empty 2xx (verified against the served OpenAPI document).
   const text = await response.text();
   const body: unknown = text.length === 0 ? null : safeJson(text);
 
@@ -150,23 +152,28 @@ function safeJson(text: string): unknown {
  * Minimal runtime validation of the success envelope (F-SF-06).
  *
  * The contract (`docs/architecture/API-CONTRACT.md` §3) is that every 2xx
- * is `{ data: … }`. Verified against the API controllers: no endpoint
- * returns a 204 or a bare body — the only void endpoint is media destroy,
- * whose call site is typed `Promise<void>` and never reads `data`. So:
+ * is `{ data: … }`. Verified against the served OpenAPI document (74 paths,
+ * zero 204 responses, 2026-11-28): no endpoint returns a 204 or a bare body,
+ * so an empty body (`null`) is malformed, not a void endpoint. The earlier
+ * null-body pass-through was removed with that finding — it let a malformed
+ * empty 200 through as `null as T`, which crashed the next `.data` read
+ * instead of failing here with a typed error naming the path.
  *
- * - `null` (empty body) passes — the void-endpoint case;
- * - `undefined` (a non-empty body that is not JSON, e.g. a proxy HTML page),
- *   an array, a primitive, or an object without `data` throws a typed
- *   server `ApiError` naming the path, instead of letting the page crash on
- *   an `undefined` property access in render.
+ * `undefined` is a non-empty body that is not JSON (e.g. a proxy HTML page);
+ * an array, a primitive, or an object without `data` is likewise malformed.
  *
  * Deliberately envelope-only, not per-endpoint schemas: one check in the
  * choke point covers every call. Per-endpoint `data` schemas remain a
  * follow-up.
  */
 function assertSuccessEnvelope(body: unknown, status: number, path: string): void {
-  if (body === null) return;
-  if (body === undefined || typeof body !== 'object' || Array.isArray(body) || !('data' in body)) {
+  if (
+    body === null ||
+    body === undefined ||
+    typeof body !== 'object' ||
+    Array.isArray(body) ||
+    !('data' in body)
+  ) {
     throw new ApiError({
       kind: 'server',
       code: 'INTERNAL_ERROR',

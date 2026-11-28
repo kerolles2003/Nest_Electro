@@ -5,6 +5,7 @@ import { tryApi } from '@/lib/api/client';
 import * as api from '@/lib/api/endpoints';
 import { operatorMessage } from '@/lib/api/errors';
 import { fieldErrorsFrom, orNull } from '@/lib/api/action-utils';
+import { checkedSortOrder } from '@/lib/api/number-input';
 import { requireAdminActor } from '@/lib/api/identity';
 import type { AdminBrand, AdminCategory } from '@/lib/api/types';
 
@@ -101,31 +102,10 @@ function categoryBody(input: CategoryInput, sortOrder: number | null) {
   };
 }
 
-/**
- * An empty sort order means "no explicit order" and is omitted; a non-empty
- * one that is not a number is an error. The old code silently dropped a NaN
- * sort order, so a typo in the box vanished instead of being reported.
- */
-function checkedSortOrder(input: CategoryInput): number | null | CategoryActionResult {
-  if (input.sortOrder.trim() === '') return null;
-
-  const sortOrder = Number.parseInt(input.sortOrder, 10);
-
-  if (!Number.isFinite(sortOrder)) {
-    return {
-      ok: false,
-      error: 'Sort order must be a whole number.',
-      fieldErrors: { sortOrder: 'Sort order must be a whole number.' },
-    };
-  }
-
-  return sortOrder;
-}
-
 export async function createCategoryAction(input: CategoryInput): Promise<CategoryActionResult> {
   await requireAdminActor();
 
-  const sortOrder = checkedSortOrder(input);
+  const sortOrder = checkedSortOrder(input.sortOrder);
   if (typeof sortOrder !== 'number' && sortOrder !== null) return sortOrder;
 
   const res = await tryApi(() => api.createCategory(categoryBody(input, sortOrder)));
@@ -145,7 +125,7 @@ export async function updateCategoryAction(
 ): Promise<CategoryActionResult> {
   await requireAdminActor();
 
-  const sortOrder = checkedSortOrder(input);
+  const sortOrder = checkedSortOrder(input.sortOrder);
   if (typeof sortOrder !== 'number' && sortOrder !== null) return sortOrder;
 
   const res = await tryApi(() => api.updateCategory(id, categoryBody(input, sortOrder)));

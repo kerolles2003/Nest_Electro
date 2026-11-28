@@ -6,10 +6,11 @@ import * as api from '@/lib/api/endpoints';
 import { operatorMessage } from '@/lib/api/errors';
 import { fieldErrorsFrom, orNull } from '@/lib/api/action-utils';
 import { requireAdminActor } from '@/lib/api/identity';
-import { toMinor } from '@nest/types';
+import { checkedBasePrice, toPiastres } from '@/lib/api/number-input';
 import type {
   AdminProduct,
   CreateProductBody,
+  HardDeleteResult,
   UpdateProductBody,
 } from '@/lib/api/types';
 
@@ -55,23 +56,6 @@ export interface ProductActionResult {
   /** Per-field messages the API returned, keyed by field name. */
   fieldErrors?: Record<string, string>;
   product?: AdminProduct;
-}
-
-/**
- * EGP as a person types it → piastres as the API stores it.
- *
- * Rounding is the shared `toMinor` (@nest/types): 12.345 typed into a price
- * box is a typo, not an instruction to drop a third of a piastre, and
- * rounding to the nearest minor unit is the behaviour that surprises nobody.
- * A blank field is `null`, which is how a sale is ended and a cost price
- * cleared — distinct from zero, which would be a claim that the thing is free.
- */
-function toPiastres(egp: string | number | null | undefined): number | null {
-  if (egp === null || egp === undefined || egp === '') return null;
-
-  const value = typeof egp === 'number' ? egp : Number.parseFloat(egp);
-
-  return Number.isFinite(value) ? toMinor(value) : null;
 }
 
 /**
@@ -189,28 +173,6 @@ function revalidateCatalogue(productId?: string): void {
 }
 
 /**
- * A missing, unparseable or zero base price fails HERE with a field error.
- * The old code did `toPiastres(input.basePrice) ?? 0`, so a cleared price
- * box sent a 0 EGP product to the API — which refused it (`@Min(1)`,
- * "basePrice must be greater than zero") with a 400 the form could only
- * show as a generic failure. The API's rule is mirrored here so the
- * operator is told which box is wrong before the round trip.
- */
-function checkedBasePrice(input: ProductFormInput): number | ProductActionResult {
-  const basePrice = toPiastres(input.basePrice);
-
-  if (basePrice === null || basePrice <= 0) {
-    return {
-      ok: false,
-      error: 'Enter a base price greater than zero.',
-      fieldErrors: { basePrice: 'Enter a base price greater than zero.' },
-    };
-  }
-
-  return basePrice;
-}
-
-/**
  * Creates a product — UNPUBLISHED, whatever the form says.
  *
  * `isActive` is not sent. The API defaults it to `false` here against the
@@ -222,7 +184,7 @@ function checkedBasePrice(input: ProductFormInput): number | ProductActionResult
 export async function createProductAction(input: ProductFormInput): Promise<ProductActionResult> {
   await requireAdminActor();
 
-  const basePrice = checkedBasePrice(input);
+  const basePrice = checkedBasePrice(input.basePrice);
   if (typeof basePrice !== 'number') return basePrice;
 
   const res = await tryApi(() =>
@@ -248,7 +210,7 @@ export async function updateProductAction(
 ): Promise<ProductActionResult> {
   await requireAdminActor();
 
-  const basePrice = checkedBasePrice(input);
+  const basePrice = checkedBasePrice(input.basePrice);
   if (typeof basePrice !== 'number') return basePrice;
 
   const body: UpdateProductBody = {
@@ -320,4 +282,35 @@ export async function restoreProductAction(id: string): Promise<ProductActionRes
   revalidateCatalogue(id);
 
   return { ok: true, product: res.data.data };
+}
+
+export interface HardDeleteActionResult {
+  ok: boolean;
+  error?: string;
+  result?: HardDeleteResult;
+}
+
+/**
+ * Permanent, and it destroys the images nothing else is showing.
+ *
+ * SUPER_ADMIN only and refused for a product any order refers to — orders keep
+ * `productId` for traceability and reorder, and destroying the document turns
+ * that into a dangling id. The refusal names the order count, and soft delete
+ * is the answer for that case, which is what soft delete is for.
+ *
+ * Restored by the verification pass (2026-11-28): the previous mission deleted
+ * this as dead code, but no UI called it only because no button wires it yet.
+ * The API endpoint still exists and the capability is the console's only
+ * permanent-delete path, so the action is restored unwired rather than lost.
+ */
+export async function hardDeleteProductAction(id: string): Promise<HardDeleteActionResult> {
+  await requireAdminActor();
+
+  const res = await tryApi(() => api.hardDeleteProduct(id));
+
+  if (!res.ok) return { ok: false, error: operatorMessage(res.error) };
+
+  revalidateCatalogue();
+
+  return { ok: true, result: res.data.data };
 }

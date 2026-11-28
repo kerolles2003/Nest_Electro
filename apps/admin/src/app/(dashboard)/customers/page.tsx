@@ -2,6 +2,7 @@ import { PageHeader, ErrorState } from '@/components/ui/admin';
 import { requireAdmin } from '@/lib/services';
 import { Suspense } from 'react';
 import { CustomersTable } from '@/components/customers/CustomersTable';
+import { buildCustomerOrderMap } from '@/lib/customers';
 import { tryApi } from '@/lib/api/client';
 import * as api from '@/lib/api/endpoints';
 
@@ -46,16 +47,13 @@ export default async function CustomersPage(props: {
   }));
 
   /*
-   * `formattedTotalSpent`, not `totalSpent`. The second is minor units — the
-   * API's own description says so — and this map used to carry it into a cell
-   * that printed `EGP {total}`, so every row showed a hundred times the real
-   * figure. The server already formats it; taking the number instead was the
-   * whole defect.
+   * Per-customer order stats, built from the API's `totalSpent` (minor
+   * units) by `buildCustomerOrderMap` — the server sends no formatted
+   * string, so formatting happens at the display edge through the shared
+   * money module. (A previous version read a `formattedTotalSpent` the
+   * API never sent and rendered a blank column for every customer.)
    */
-  const orderMap: Record<string, { count: number; spent: string }> = {};
-  for (const c of customerItems) {
-    orderMap[c.id] = { count: c.orderCount, spent: c.formattedTotalSpent };
-  }
+  const orderMap = buildCustomerOrderMap(customerItems);
 
   const dStats = dashboardRes.ok ? dashboardRes.data.data : null;
 

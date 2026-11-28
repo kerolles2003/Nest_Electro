@@ -22,7 +22,7 @@ interface Customer {
 }
 
 /**
- * What one customer has spent, as the SERVER formatted it.
+ * What one customer has spent, as the table renders it.
  *
  * `total` used to be `totalSpent` — a number the API documents as *"lifetime
  * spend in MINOR UNITS"* — printed as `EGP {total.toLocaleString()}`. Every row
@@ -30,10 +30,10 @@ interface Customer {
  * "EGP 5,000".
  *
  * It is the same defect the stat strip above the table had, found the same way
- * and one commit apart, which is why there is now a test that scans for the
- * shape rather than a resolution to be careful. `AdminCustomerSummary` carries
- * `formattedTotalSpent` for exactly this, and that is what crosses the boundary
- * now — a string, so there is nothing left to divide by anything.
+ * and one commit apart. `orderMap` carries the pre-formatted string now — see
+ * `buildCustomerOrderMap` in `@/lib/customers`, which formats the API's minor
+ * units through the shared money module. A string crosses the boundary, so
+ * there is nothing left to divide by anything.
  */
 interface CustomerOrderStats {
   count: number;

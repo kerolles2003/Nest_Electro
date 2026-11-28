@@ -21,6 +21,7 @@ import type {
   CreateProductBody,
   DashboardWindowKey,
   Envelope,
+  HardDeleteResult,
   InventoryEvent,
   OrderQueueStats,
   OrderStatus,
@@ -484,6 +485,19 @@ export function softDeleteProduct(id: string): Promise<Envelope<AdminProduct>> {
 
 export function restoreProduct(id: string): Promise<Envelope<AdminProduct>> {
   return apiFetch(`/admin/catalog/products/${id}/restore`, { method: 'POST' });
+}
+
+/**
+ * Permanent. SUPER_ADMIN only, refused for a product any order refers to, and
+ * it destroys the images nothing else is showing.
+ *
+ * Restored by the verification pass (2026-11-28): the previous mission deleted
+ * this as dead code, but it was the console's only permanent-delete path —
+ * reachable, just unwired to a button. No UI calls it yet; that is a product
+ * decision, not a reason to remove the path.
+ */
+export function hardDeleteProduct(id: string): Promise<Envelope<HardDeleteResult>> {
+  return apiFetch(`/admin/catalog/products/${id}/permanent`, { method: 'DELETE' });
 }
 
 // --- product images ---------------------------------------------------------

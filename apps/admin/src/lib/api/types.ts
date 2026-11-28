@@ -312,7 +312,6 @@ export interface AdminCustomerSummary {
   createdAt: string;
   orderCount: number;
   totalSpent: number;
-  formattedTotalSpent: string;
   lastOrderAt: string | null;
 }
 
