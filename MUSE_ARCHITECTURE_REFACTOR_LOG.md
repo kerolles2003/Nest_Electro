@@ -371,6 +371,28 @@ lines; packages/ui 25 files / 1,756 lines. Next.js 16.2.4, React 19.2.4.
   the `nest-theme` script is in the HTML, and the toggle button renders
   (`aria-label="Toggle theme"`). The dark-primary colour question (cyan vs
   crimson) is untouched — it is an owner decision under F-SH-09.
+  **Follow-up — the no-flash mechanism was replaced twice (2026-11-27,
+  found by the full storefront e2e run, 70/90 failing):** (1) the blocking
+  inline `<script>` above mismatched hydration on EVERY page — the browser
+  hides a script's `nonce` content attribute from the DOM once parsed
+  (anti-exfiltration), so React's diff saw the DOM element WITHOUT the
+  nonce the flight payload carries; `suppressHydrationWarning` on the
+  element fixed normal pages but data-driven 404s still failed — they
+  render an error-fallback shell in dev whose HTML lacks the script, so
+  React creates it during hydration and warns ("Encountered a script tag
+  while rendering React component"). (2) `next/script`
+  `beforeInteractive` was tried and is WORSE — it renders the same React
+  `<script>` element, same nonce mismatch, unsuppressed (9/9 targeted
+  specs failed vs 3/9 with the raw script). (3) Final mechanism: NO
+  script. `applyTheme` now writes a `nest-theme` cookie alongside
+  `localStorage`, and the root layout reads the cookie server-side and
+  renders the `dark` class into the HTML — plain HTML on every render
+  path, no hydration issue on any of them. `system`/missing resolves on
+  the client (the store init applies the OS preference after hydration);
+  only a first-visit system-dark user can flash, and the init writes the
+  cookie, so the next load is server-correct. Verified: targeted e2e
+  (`hydration-canary` + `not-found`, 9 specs) **9 passed, 0 failed**;
+  full storefront e2e re-run after it (see the final report).
 
 ### F-SF-12 — Whole pages/components client for one interactive island (P3)
 

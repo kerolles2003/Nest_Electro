@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Albert_Sans, Urbanist } from "next/font/google";
-import { headers } from "next/headers";
+import { cookies } from "next/headers";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { CartDrawer } from "@/components/CartDrawer";
@@ -68,43 +68,25 @@ export default async function RootLayout({
     categoryTree(),
     readCartView([]),
   ]);
-  // The CSP nonce for the blocking theme script below (same pattern as the
-  // JSON-LD scripts on the product/blog pages).
-  const nonce = (await headers()).get('x-nonce') ?? undefined;
+  // The theme the server renders: the `nest-theme` cookie the store writes
+  // (see `stores/ui-store.ts`). A saved `dark` renders the `dark` class
+  // into the HTML itself — first paint is correct with no inline script.
+  // `system`/missing resolves on the client (the store init applies the OS
+  // preference after hydration); only a first-visit system-dark user can
+  // flash, and the init writes the cookie, so the next load is
+  // server-correct. The class is a plain attribute, so unlike a script's
+  // `nonce` it cannot mismatch hydration.
+  const themeCookie = (await cookies()).get('nest-theme')?.value;
 
   return (
     <html
       lang="en"
       data-storefront-theme="woodmart"
       data-scroll-behavior="smooth"
-      className={`${albertSans.variable} ${urbanist.variable} font-sans antialiased`}
+      className={`${albertSans.variable} ${urbanist.variable} font-sans antialiased${themeCookie === 'dark' ? ' dark' : ''}`}
       suppressHydrationWarning
     >
       <body suppressHydrationWarning className="min-h-screen bg-background text-foreground font-sans transition-colors duration-200">
-        {/*
-         * Apply the saved/system theme BEFORE first paint, so a dark-mode
-         * user never flashes the light theme. This must be an inline script
-         * (not a hydration effect): the store's module-level init runs after
-         * hydration, which is too late. It mirrors `applyTheme` in
-         * `stores/ui-store.ts` exactly — `dark` when the saved choice is
-         * `dark`, or when the choice is `system`/unset and the OS prefers
-         * dark. The `nonce` keeps it inside the CSP (`script-src` requires
-         * one for any inline script).
-         */}
-        <script
-          nonce={nonce}
-          // The browser hides a script's `nonce` content attribute from
-          // the DOM once parsed (anti-exfiltration), so React's hydration
-          // diff sees the DOM element WITHOUT the nonce the flight payload
-          // carries — a mismatch on every page load. `suppressHydrationWarning`
-          // is the correct escape hatch here (same as on `<html>`/`<body>`
-          // above): the script's content is static, and CSP enforcement uses
-          // the parsed nonce, not React's virtual DOM.
-          suppressHydrationWarning
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('nest-theme');var d=t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();`,
-          }}
-        />
         <ToastProvider>
           <NuqsAdapter>
             <SiteProviders viewer={viewer} initialCart={initialCartView.cart}>
