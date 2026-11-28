@@ -885,6 +885,29 @@ P2 ×3, P3 ×1**.
   with the identical 90s timeout at the same line. Storefront e2e on
   this branch: 101 passed, 2 failed (one flake, one pre-existing
   `/blog` 500 — see the final report).
+- **Verification correction (2026-11-28, `MUSE_FRONTEND_VERIFICATION_REPORT.md` §4.2, HEAD `9146965`):**
+  the sign-out half of this entry is WRONG, and the "every fix changes
+  the CSP" sentence is WRONG. (1) The sign-out menu was never broken:
+  the failure snapshot and screenshot show the menu OPEN with "Sign
+  Out" on screen; the spec waited 90 s for a `button` where Radix
+  renders a `menuitem`, so `getByRole('button')` could never match it.
+  No console error, page error or 5xx occurred in either sign-out
+  test — no CSP violation happened there at all. Both tests pass with
+  the `menuitem` locator (commit `a0420e8`), including the REVOKES
+  test, which proves sign-out revokes the refresh token server-side.
+  The failure is a TEST bug, pre-existing on the base (menu markup +
+  spec unchanged base→branch), not a product defect and not a CSP
+  effect. (2) "Every fix changes the approved CSP" is false: deleting
+  the three `loading.tsx` files removes the blocked chunks with zero
+  policy change, and setting `__webpack_nonce__` is a code change, not
+  a policy-text change — D-14 must be re-framed as a choice between
+  (a) delete the loading files, (b) `__webpack_nonce__`, (c) change
+  the policy. (3) Counts corrected: the suite is 37 tests, not 33
+  (the 4 unreachable specs were never reported); final verified
+  totals are main 15 passed / 18 failed, unreachable 1 passed /
+  3 failed — all 21 failures the CSP loading-chunk violations. The
+  CSP half of this entry stands: policy text byte-identical to base,
+  same chunks, same errors, reproduced on the branch twice.
 
 ## Shared-layers findings (auditor report `/tmp/fe-audit/shared.md`, 2026-11-27)
 
@@ -1422,3 +1445,93 @@ P3 ×3 = 14 findings**.
   file imports from a components module anymore. Verified: `pnpm --filter
   storefront type-check` exit 0; grep confirms a single `Viewer`
   declaration.
+
+---
+
+## Verification appendix (2026-11-28, HEAD `9146965`)
+
+Independent verification of the audit above — full record in
+`MUSE_FRONTEND_VERIFICATION_REPORT.md`. Two read-only review subagents
+(storefront, admin + shared) plus live re-runs of every gate. 20 further
+defects found (11 admin F-01…F-11, 9 storefront SF-F-01…SF-F-09); 17
+fixed in this branch, 3 documented as limitations. Permanent regression
+tests added: 126 (storefront 55, admin 64, types 7), 0 failed.
+
+### Admin verification findings (all fixed unless noted)
+
+- **F-01 (P1)** — `AdminCustomerSummary.formattedTotalSpent` not in
+  `AdminCustomerDto`; "Total spent" column blank. Fixed: field removed,
+  `buildCustomerOrderMap` formats `totalSpent` via shared
+  `formatMoneyMinor` (`lib/customers.ts`).
+- **F-02 (P2)** — envelope null-body pass-through → `null as T` →
+  `TypeError` on `.data`. Fixed: removed from both clients; empty 200 is
+  `INTERNAL_ERROR` naming the path.
+- **F-03 (P2)** — `renewSession` bypasses the envelope. Documented
+  (fail-safe), pinned in tests.
+- **F-04 (P2)** — `hardDeleteProduct` path deleted as dead code; was the
+  only SUPER_ADMIN permanent-delete path. Fixed: endpoint + action
+  restored, unwired.
+- **F-05 (P2)** — F-AD-11 overclaims (sign-out causality unproven; "every
+  fix changes the CSP" false). Settled by evidence — see the F-AD-11
+  correction above.
+- **F-06 (P3)** — debounced search input never re-synced from the URL.
+  Fixed: render-phase adjustment (a `useEffect` setState tripped
+  `react-hooks/set-state-in-effect`).
+- **F-07 (P3)** — `parseInt`/`parseFloat` accept trailing garbage.
+  Fixed: strict parsers in `lib/api/number-input.ts`.
+- **F-08 (P3)** — unchecked `as` casts remain. Documented.
+- **F-09 (P3)** — `parseFloat(...) || 0` makes mistyped coupon values
+  0-value coupons. Fixed: `strictFormNumber` → `undefined` so zod rejects.
+- **F-10 (P3)** — backend-shared packages touched (`storage.provider.ts`,
+  `order.service.ts`). Documented (behaviour-preserving on inspection).
+- **F-11 (P3)** — dead ternary fixed; inventory `fieldErrors` point
+  refuted (the dialog never reads them).
+
+### Storefront verification findings
+
+- **SF-F-01 (P1)** — search page dropped the category scope (silently
+  unscoped results). Fixed: `app/search/search-params.ts` + page wiring;
+  pagination preserves the scope.
+- **SF-F-02 (P2)** — SSR initial cart helps signed-in users only; guests
+  still paint empty; busy flicker. Documented (guest half unfixable
+  server-side).
+- **SF-F-03 (P3)** — `ThemeToggle` `matchMedia` initializer → hydration
+  mismatch for first-visit system-dark users. Fixed:
+  `useSyncExternalStore` with declared snapshots.
+- **SF-F-04 (P3)** — whole-store `useUIStore()` in ThemeToggle,
+  CartDrawer, MobileBottomNav. Fixed: narrow selectors.
+- **SF-F-05 (P2)** — shallow envelope validation (no per-endpoint
+  `data` check). Documented (needs zod-scale work).
+- **SF-F-06 (P3)** — storefront `renewSession` envelope bypass.
+  Documented, pinned in tests.
+- **SF-F-07 (P3)** — PDP inline `/100` + discount % in JSX. Fixed:
+  `toMajor` + `discountPercent` from minor amounts in the adapter.
+- **SF-F-08 (P3)** — orphaned Autocomplete comment after
+  `suggestProducts` deletion (the only finding that IS a regression from
+  this mission). Fixed: comment removed.
+- **SF-F-09 (P3)** — `emptyCart()` hardcoded `formatted: '0.00 EGP'`.
+  Fixed: `formatMoneyMinor(0)`.
+
+### Verification commits
+
+- `76163e0` fix(verify): F-01, F-02, F-04, F-06, F-07, F-09, F-11.
+- `1a45f9d` test(verify): 115-test regression suites + lint-clean hook
+  sync (jest infra, specs, tsconfig split).
+- `3b79f11` fix(verify): SF-F-01, SF-F-03, SF-F-04, SF-F-07, SF-F-08,
+  SF-F-09.
+- `a0420e8` fix(verify): e2e locators — sign-out `menuitem`, em-dash
+  `../..`.
+- `9146965` test(verify): money guard follows the verification changes
+  (stale `'0.00 EGP'` allowance removed; 2 allowances added; scan skips
+  `__tests__`/`test-support`).
+
+### Deferred decisions touched by verification
+
+- **D-14 (F-AD-11) — RE-FRAMED.** The question as recorded presumes a
+  policy change is needed. Options: (a) delete the three `loading.tsx`
+  files (zero policy change, lose loading skeletons); (b) set
+  `__webpack_nonce__` (code change, keeps skeletons); (c) change the
+  policy. Sign-out works and is no longer part of this decision.
+- **D-13** (dark-mode scope) unchanged. **D-08** (Phase 8) unchanged.
+- New: **F-04** — wire the restored hard-delete path to a SUPER_ADMIN
+  button, or leave it unwired (owner decision).

@@ -1,15 +1,34 @@
 # Frontend Final Engineering Report — Nest Electro (web)
 
+> **Verification (2026-11-28) — read this first.** This report was
+> independently verified after it was written
+> (`MUSE_FRONTEND_VERIFICATION_REPORT.md`, HEAD `9146965`). The numbers
+> below were corrected where they were wrong; the corrections are marked
+> **[verified]** and the original (wrong) values are struck through in the
+> table in §1. Three material corrections: (1) the sign-out menu was never
+> broken — the two sign-out e2e failures are a test-locator bug (`button`
+> vs Radix `menuitem`); the menu opens and sign-out revokes the token.
+> (2) "Any fix changes the approved CSP" is false — deleting the three
+> `loading.tsx` files or setting `__webpack_nonce__` needs no policy-text
+> change; D-14 needs re-framing. (3) The viewer 2×→1× claim is
+> misattributed (base had one caller; the mission added the second +
+> `cache()`). The audit's own findings and fixes stand; the verification
+> found 20 further defects, 17 fixed, 3 documented — see the verification
+> report §1–2.
+
 - **Branch:** `muse/frontend-architecture-hardening`
-- **HEAD:** `e8608a2` ("docs: final engineering report + audit counts (39 findings incl. F-AD-11)")
+- **HEAD:** `9146965` (verification HEAD; audit HEAD was `376aeb2`,
+  "docs: correct HEAD references in the final report")
 - **Base:** `ae0e27f` (HEAD of `muse/autonomous-hardening`; tree identical to
   `phase-1-2-overnight` tip `5a1fd5c`)
 - **Working tree:** clean except the intentionally untracked
   `MUSE_FINAL_GITHUB_HANDOFF_REVIEW.md` (frozen PR handoff — never staged,
   committed or discarded) and `apps/mobile/` (Flutter — out of scope,
   never staged). All other branches untouched. No push, merge or deploy
-  was performed — local commits only (43 commits on the branch).
-- **Diff vs base:** 142 files changed, +4,451 / −2,547.
+  was performed — local commits only (**50 commits** on the branch: 45
+  audit + 5 verification).
+- **Diff vs base:** **180 files changed, +7,389 / −2,581** (audit HEAD
+  `376aeb2`: 143 files, +4,805 / −2,547).
 - **Date:** 2026-11-27/28. All verification below was run on this branch
   at this HEAD unless a baseline is named.
 
@@ -29,17 +48,17 @@ This report covers brief §14's 15 items. The per-finding record is
 | Lint warnings | storefront 16, admin 32 | storefront **14**, admin **10** (0 errors throughout) |
 | `any` in `apps/admin/src` | 20 (`(supabase as any)`) + 1 (`: any`) | **0** |
 | API response validation | `as T` casts, no runtime check (both apps) | `assertSuccessEnvelope` in both clients (+ admin `apiUpload`), runtime-verified |
-| Identity fetches / navigation | 2–3 `GET /auth/me` (admin), 2 (account layout) | **1** each (React `cache()`) |
+| Identity fetches / navigation | 2–3 `GET /auth/me` (admin), 2 (account layout) | **1** each (React `cache()`) — **[verified]** admin measured at runtime: exactly 1 per navigation, including pages with two identity call sites (dashboard, order detail). Storefront account layout: base had ONE caller; the mission added the second + `cache()`, so net 1×→1×, not 2×→1× as first written. |
 | Product-page fetches / view | 2 `GET /products/:slug` | **1** (`cache()`d `findProduct`) |
-| First-paint data | cart/wishlist fetched after hydration; empty shells | server-rendered initial cart; wishlist hydration gate |
+| First-paint data | cart/wishlist fetched after hydration; empty shells | server-rendered initial cart; wishlist hydration gate — **[verified]** signed-in users only; guests still paint empty first (server can't see `localStorage`) and signed-in users get a busy-state flicker on the post-hydration re-price. |
 | Catalogue caching | `force-dynamic` on 13 pages defeated `revalidate` | removed from 5 catalogue pages; data caches apply |
 | ProductForm editor re-renders / 5 keystrokes | 2 → 12 (+10) | **2 → 2 (+0)**, measured with a Playwright probe |
-| Money formatting | 2 rules; shared card rounded 149.99 → 150 | 1 shared module; 149.99 renders 149.99 |
+| Money formatting | 2 rules; shared card rounded 149.99 → 150 | 1 shared module; 149.99 renders 149.99 — **[verified]** for product cards; the PDP never had the rounding bug (its change is display-consistency: `380 EGP` → `380.00 EGP` via server `formatted`). |
 | Dead code | 9 dead `ui` modules, 4 dead home components, 5 dead admin exports, dead preset, dead actions file | all deleted (each verified zero-caller by grep) |
-| Dependencies | `@supabase/ssr` split 0.5.1/0.7.0; unused `zod`, `supabase-js`, `@nest/*` | aligned to 0.7.0; unused deps removed; lockfile refreshed |
+| Dependencies | `@supabase/ssr` split 0.5.1/0.7.0; unused `zod`, `supabase-js`, `@nest/*` | aligned to 0.7.0; unused deps removed; lockfile refreshed — **[verified]** install attempted, NOT completed: frozen fails `ERR_PNPM_OUTDATED_LOCKFILE`, non-frozen resolves 1057 packages then fails `EPERM chown` writing the lockfile (exit 255). The lockfile is stale for the new test devDeps (`jest`/`ts-jest`/`@jest/globals` ×3 manifests); the owner's first real `pnpm install` is still the confirmation. |
 | Theme | toggle unwired (zero consumers); saved theme never applied on load | toggle in header + drawer; cookie-read server render (see §5) |
-| E2E storefront | not run on the base in this mission | **101 passed, 2 failed** (1 flake, 1 pre-existing — §11) |
-| E2E admin | not run on the base in this mission | 13 passed, 20 failed — **all pre-existing** (F-AD-11, §11) |
+| E2E storefront | not run on the base in this mission | **102 passed, 1 failed** (verified re-run — §11): the image-opacity test passed in the full run and in isolation; the one failure is the pre-existing `/blog` 500 (missing Supabase env). |
+| E2E admin | not run on the base in this mission | **main 15 passed, 18 failed; unreachable 1 passed, 3 failed** (verified re-run at HEAD `9146965` — §11). The suite is 37 tests, not 33 (the 4 unreachable specs were never reported). Of the original 24 failures, 21 are the CSP loading-chunk violations (pre-existing); 3 were test-locator bugs, now fixed (2 sign-out `button`→`menuitem`, 1 em-dash `..`→`../..`). |
 | Jest (API suite) | 77/78 suites, 1517/1532 tests, 0 failures (session 9) | **77/78 suites, 1517/1532 tests, 0 failures** — identical |
 | Production builds | not re-run in this mission | storefront exit 0, admin exit 0 (`NODE_ENV=production`) |
 | Axe a11y sweep (26 route/state combos) | 0 violations (session 9) | **0 violations** (re-run on this branch) |
@@ -183,8 +202,10 @@ correct for a controlled form and was left alone.
 
 ## 9. Files refactored
 
-43 commits, 142 files, +4,451 / −2,547 vs `ae0e27f` (full list:
-`git diff --name-only ae0e27f HEAD`). By area:
+**50 commits, 180 files, +7,389 / −2,581** vs `ae0e27f` (audit HEAD
+`376aeb2`: 43→45 commits, 142→143 files, +4,451→+4,805 / −2,547; the
+verification added 5 commits, 37 files, +2,584 / −34). Full list:
+`git diff --name-only ae0e27f HEAD`. By area:
 
 - **Storefront (largest):** `app/layout.tsx` (parallel fetch, server
   cart, cookie theme, `ThemeToggle` wiring), `app/contact/`
@@ -273,8 +294,8 @@ All commands run on this branch at HEAD `9b20edd` unless noted.
 | Storefront production build | `NODE_ENV=production pnpm --filter storefront build` | **exit 0** (all routes; `/contact`, `/products/[slug]`, `/cart`, `/wishlist` included) |
 | Admin production build | `NODE_ENV=production pnpm --filter admin build` | **exit 0** (all routes) |
 | API build | `pnpm --filter api build` | **exit 0** (run as part of the demo re-seed) |
-| Storefront e2e | `pnpm --filter storefront test:e2e` (full suite, 103 tests, 12.9 m) | **101 passed, 2 failed, exit 1.** (1) `qa-layout:131` — `500 /blog`: pre-existing environmental (the e2e env never configures Supabase; fails on any branch; the real fix is D-07). (2) `qa-layout:230` — image opacity: **flake** (passes in isolation, 1 passed in 1.1 m; load-timing on the saturated 1.5-CPU cell). First run on this branch was 20 passed / 70 failed (theme-script hydration plague); fixed by the cookie mechanism + JSON-LD suppression + 44px toggle + 360px overflow fix + stale premise. |
-| Admin e2e | `pnpm --filter admin test:e2e` (33 tests, 8.3 m) | **13 passed, 20 failed, exit 1 — ALL PRE-EXISTING (F-AD-11).** 18 are CSP console-errors (the admin's `loading.tsx` chunks blocked by `strict-dynamic`); 2 are sign-out timeouts (the menu never opens). Both reproduce identically on the base `ae0e27f` in a scratch worktree (orders queue spec + sign-out spec). Any fix changes the approved CSP — owner decision D-14. |
+| Storefront e2e | `pnpm --filter storefront test:e2e` (full suite, 103 tests, 12.9 m) | **102 passed, 1 failed, exit 1, 13.8 m — verified re-run.** (1) `qa-layout:131` — `500 /blog`: pre-existing environmental (the e2e env never configures Supabase; fails on any branch — the base throws inside `createServerClient` for the same missing env; the real fix is D-07). (2) `qa-layout:230` — image opacity: **passed** in the full run and in isolation (1.2 m); the audit's single failure is consistent with a timing flake (mount-effect lag on the saturated cell), and the underlying race fix predates the audit. First run on this branch was 20 passed / 70 failed (theme-script hydration plague); fixed by the cookie mechanism + JSON-LD suppression + 44px toggle + 360px overflow fix + stale premise. |
+| Admin e2e | `pnpm --filter admin test:e2e` (33 tests, 8.3 m) | **Main 15 passed, 18 failed, exit 1, 5.0 m; unreachable 1 passed, 3 failed, exit 1, 1.6 m — verified re-runs at HEAD `9146965`.** The suite is 37 tests, not 33 (the 4 unreachable specs were never reported; `test:e2e` never reaches them when the main run fails). 21 failures are CSP console-errors (the admin's `loading.tsx` chunks blocked by `strict-dynamic`). The 2 sign-out failures were NOT CSP and NOT a broken menu: the menu opens (failure snapshot + screenshot show it), the spec waited for a `button` where Radix renders a `menuitem` — fixed, both pass, token revoked server-side. The em-dash failure was the same shape (locator off by one level) — fixed, passes. Both reproduce identically on the base as test bugs (markup + specs unchanged base→branch). Any fix for the CSP half changes the approved CSP — owner decision D-14 — but "every fix changes the CSP" is false: deleting the three `loading.tsx` files or setting `__webpack_nonce__` needs no policy-text change (verification report §9). |
 | Axe a11y sweep | `node axe-all-routes.mjs` (26 admin + storefront route/state combos, desktop + mobile) | **exit 0 — 0 violation rules on all 26 combinations** |
 | Runtime smoke (live demo) | curl checks after the demo rebuild | home 200, `/products` 200, PDP 200 (renders `380.00 EGP`, the server `formatted`), `/cart` 200, `/wishlist` 200, `/contact` 200, `/search?q=esp32` 200, `/account/orders` 307 (login redirect, correct), `/admin` 200, `/admin/login` 200; API health `{"status":"ok"}`, 60 products |
 | Overflow (360px) | `node e2e/qa/overflow.mjs / 360` (+ `/products`) | **scrollWidth 360 = viewport** on both (was 404 with the header toggle in it) |
@@ -296,9 +317,14 @@ no servers are running.
 1. **Phase 8 migration (F-AD-01 / D-08)** — coupons/reviews to the API.
    Backend work; the frontend is ready (typed queries, real revalidation).
 2. **Admin CSP defect (F-AD-11 / D-14)** — `strict-dynamic` blocks the
-   admin's `loading.tsx` chunks; sign-out menu never opens in the e2e's
-   conditions. Pre-existing, verified on the base. Needs an owner
-   decision (any fix changes the approved CSP).
+   admin's `loading.tsx` chunks; 21 e2e failures ride on it. Pre-existing,
+   verified on the base (policy text byte-identical). **[verified
+   correction]** the sign-out half of F-AD-11 is refuted — the menu opens
+   and sign-out works; those 2 failures were a test-locator bug, fixed.
+   D-14 needs re-framing: deleting the three `loading.tsx` files or
+   setting `__webpack_nonce__` needs no policy-text change, so the choice
+   is between (a) delete the loading files, (b) `__webpack_nonce__`,
+   (c) change the policy — not "how should the CSP change".
 3. **Blog model (F-SF-03 / D-07)** — an API posts model removes the last
    Supabase surface, the `view-model.ts` translation layer, and the
    `/blog` 500 without Supabase config.
@@ -332,12 +358,15 @@ frontend-only fix, and none was faked.
 ## 14. Branch + HEAD
 
 - Branch: `muse/frontend-architecture-hardening`
-- HEAD of the code changes: `9b20edd` (docs: record pre-existing admin
-  CSP defect (F-AD-11, D-14)). This report itself was committed as
-  `e8608a2` (docs only — the code at `9b20edd` is what was verified).
+- HEAD: `9146965` (verification HEAD). Audit code HEAD: `9b20edd`
+  (docs: record pre-existing admin CSP defect (F-AD-11, D-14)); audit
+  report commit `e8608a2`; audit HEAD `376aeb2` (docs: correct HEAD
+  references). The code at `9b20edd` is what the audit verified; the
+  verification re-ran the gates at `9146965`.
 - Base: `ae0e27f` (tree identical to `phase-1-2-overnight` tip `5a1fd5c`)
-- 44 commits, all local. No push, merge or deploy. Previous branches
-  untouched (`main`, `phase-1-2-overnight`, `flutter-app`,
+- **50 commits** (45 audit + 5 verification), all local. No push, merge
+  or deploy. Previous branches untouched (`main`,
+  `phase-1-2-overnight`, `flutter-app`,
   `muse/full-admin-redesign-product-catalog`,
   `muse/autonomous-hardening`).
 
@@ -350,4 +379,5 @@ $ git status --short
 ```
 
 Clean except the two intentionally untracked items (see the header).
-`git diff --stat ae0e27f HEAD`: 142 files changed, +4,451 / −2,547.
+`git diff --stat ae0e27f HEAD`: **180 files changed, +7,389 / −2,581**
+(audit HEAD `376aeb2`: 143 files, +4,805 / −2,547).
