@@ -95,8 +95,15 @@ export default async function BlogPostPage(
 
   return (
     <div className="container-nest py-10">
-      <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(articleJsonLd) }} />
-      <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbJsonLd) }} />
+      {/*
+       * `suppressHydrationWarning`: the browser hides a script's `nonce`
+       * content attribute from the DOM once parsed (anti-exfiltration),
+       * so React's hydration diff sees the DOM element WITHOUT the nonce
+       * the flight payload carries. Same mechanism as the product page's
+       * JSON-LD scripts — see the comment there.
+       */}
+      <script nonce={nonce} suppressHydrationWarning type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(articleJsonLd) }} />
+      <script nonce={nonce} suppressHydrationWarning type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbJsonLd) }} />
 
       {/* Breadcrumb */}
       <nav className="flex items-center gap-2 text-[13px] font-medium text-foreground-muted mb-10 bg-surface-low px-4 py-2.5 rounded-full inline-flex border border-border/50" aria-label="Breadcrumb">

@@ -30,7 +30,7 @@ export function MainHeader({ categories }: MainHeaderProps) {
                 <span className="font-black text-[25px] tracking-tight text-header-foreground leading-none">nest</span>
                 <span className="text-primary font-black text-[25px] leading-none">.</span>
               </div>
-              <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-header-foreground/60 leading-none mt-1">Electronics</span>
+              <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-header-foreground/60 leading-none mt-1 hidden sm:block">Electronics</span>
             </div>
           </Link>
         </div>
@@ -40,7 +40,18 @@ export function MainHeader({ categories }: MainHeaderProps) {
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
-          <ThemeToggle />
+          {/*
+           * Hidden below `sm`: the action cluster is 43px over the 360px
+           * viewport with the toggle in it (measured with
+           * `e2e/qa/overflow.mjs`; without it the row fits exactly at
+           * 360px). Mobile users keep the control in the menu drawer.
+           * The wrapper — not a class on the button — hides it: the
+           * button's own `.navbar-action-btn` sets `display: inline-flex`
+           * in unlayered CSS, which would beat Tailwind's `hidden`.
+           */}
+          <span className="hidden sm:inline-flex">
+            <ThemeToggle />
+          </span>
           <WishlistButton />
           <UserMenu />
           <div className="w-px h-7 bg-white/10 mx-1 hidden sm:block" />

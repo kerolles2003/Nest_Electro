@@ -237,8 +237,17 @@ export default async function ProductDetailPage(props: { params: Promise<{ slug:
 
   return (
     <div className="container-nest py-6">
-      <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
-      <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbJsonLd) }} />
+      {/*
+       * `suppressHydrationWarning`: the browser hides a script's `nonce`
+       * content attribute from the DOM once parsed (anti-exfiltration),
+       * so React's hydration diff sees the DOM element WITHOUT the nonce
+       * the flight payload carries. The content is static server-generated
+       * JSON; CSP enforcement uses the parsed nonce, not React's virtual
+       * DOM. Same mechanism as the (now removed) theme init script — see
+       * the F-SF-11 log entry.
+       */}
+      <script nonce={nonce} suppressHydrationWarning type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
+      <script nonce={nonce} suppressHydrationWarning type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbJsonLd) }} />
 
       {/* Breadcrumb */}
       {/*
