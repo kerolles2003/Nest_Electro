@@ -1,7 +1,7 @@
 # Frontend Final Engineering Report — Nest Electro (web)
 
 - **Branch:** `muse/frontend-architecture-hardening`
-- **HEAD:** `9b20edd` ("docs: record pre-existing admin CSP defect (F-AD-11, D-14)")
+- **HEAD:** `e8608a2` ("docs: final engineering report + audit counts (39 findings incl. F-AD-11)")
 - **Base:** `ae0e27f` (HEAD of `muse/autonomous-hardening`; tree identical to
   `phase-1-2-overnight` tip `5a1fd5c`)
 - **Working tree:** clean except the intentionally untracked
@@ -332,9 +332,11 @@ frontend-only fix, and none was faked.
 ## 14. Branch + HEAD
 
 - Branch: `muse/frontend-architecture-hardening`
-- HEAD: `9b20edd` (docs: record pre-existing admin CSP defect (F-AD-11, D-14))
+- HEAD of the code changes: `9b20edd` (docs: record pre-existing admin
+  CSP defect (F-AD-11, D-14)). This report itself was committed as
+  `e8608a2` (docs only — the code at `9b20edd` is what was verified).
 - Base: `ae0e27f` (tree identical to `phase-1-2-overnight` tip `5a1fd5c`)
-- 43 commits, all local. No push, merge or deploy. Previous branches
+- 44 commits, all local. No push, merge or deploy. Previous branches
   untouched (`main`, `phase-1-2-overnight`, `flutter-app`,
   `muse/full-admin-redesign-product-catalog`,
   `muse/autonomous-hardening`).
