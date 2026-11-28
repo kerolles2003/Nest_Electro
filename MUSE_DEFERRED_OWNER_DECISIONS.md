@@ -149,7 +149,7 @@ Last updated: 2026-11-22 (autonomous hardening mission).
   second, undocumented hue, and half the product (admin) cannot be used
   in dark mode at all. The shared `Toast` is already dark-safe
   (theme tokens, F-SH-13) and the theme no longer flashes on load
-  (blocking init script, F-SF-11) — what remains is the colour decision
+  (cookie-read server render, F-SF-11) — what remains is the colour decision
   and the admin scope.
 - **Options:** (1a) Keep crimson in both modes (one brand colour);
   (1b) keep the cyan dark primary (a deliberate second brand accent —
@@ -160,3 +160,37 @@ Last updated: 2026-11-22 (autonomous hardening mission).
   assumes an answer.
 - **Work that continues:** Everything.
 - **Blocks:** Dark-mode consistency only.
+
+## D-14 — Admin CSP blocks Next.js's own `loading.tsx` chunks; sign-out menu never opens (F-AD-11)
+
+- **Question:** How should the admin's Content Security Policy change so
+  Next.js's dynamically-loaded `loading.tsx` chunks are allowed — drop
+  `'strict-dynamic'`, add the chunks' hashes, or change how the nonce
+  propagates to dynamic scripts?
+- **Why it matters:** with `'strict-dynamic'` in
+  `script-src`, the browser blocks the admin's `loading.tsx` chunks
+  (they carry no nonce) on every client-side navigation, logging a CSP
+  violation; the loading skeletons never render, and the sign-out menu
+  never opens in the e2e's conditions (its button times out after the
+  admin-name click). The admin e2e suite fails 20/33 on this one
+  defect (18 CSP console-errors + 2 sign-out timeouts). The storefront
+  passes under the SAME shared policy, so the mechanism is
+  admin-specific, not the policy text.
+- **Options:** (a) Drop `'strict-dynamic'` (then `'self'` allowlists the
+  chunks — weakest CSP, needs a security review); (b) allow the chunks
+  by hash (brittle across builds); (c) make Next.js propagate the nonce
+  to dynamic scripts (the framework's intended path — needs
+  investigation into why it works for the storefront and not the
+  admin); (d) accept the violations (loading skeletons stay broken in
+  the admin).
+- **Safest temporary behavior:** Nothing changes — the admin works
+  (pages render; the violations are console errors and missing loading
+  states, not failed navigations), and the storefront is unaffected.
+- **Work that continues:** Everything except the admin e2e suite going
+  green.
+- **Blocks:** Admin e2e green; admin loading skeletons; the sign-out
+  menu in the e2e's conditions.
+- **Evidence:** reproduced identically on the base `ae0e27f` in a scratch
+  worktree (orders queue spec + sign-out spec), so this predates the
+  frontend-architecture mission; the policy text is byte-identical to
+  the base.

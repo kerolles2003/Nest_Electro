@@ -843,6 +843,49 @@ P2 ×3, P3 ×1**.
   type-check` exit 0; `pnpm --filter admin lint` exit 0, 29 warnings
   (unchanged).
 
+### F-AD-11 — CSP `strict-dynamic` blocks Next.js's own `loading.tsx` chunks in the admin; sign-out menu never opens (P0, PRE-EXISTING — found by the e2e run, not by the auditors)
+
+- **Files:** `packages/config/src/content-security-policy.ts:22`
+  (`script-src 'self' 'nonce-…' 'strict-dynamic'`), `apps/admin/src/app/(dashboard)/loading.tsx`,
+  `apps/admin/src/app/(dashboard)/orders/loading.tsx`, `apps/admin/src/app/(dashboard)/products/loading.tsx`,
+  `apps/admin/src/components/layout/*` (sign-out menu).
+- **Problem:** the admin e2e suite fails 20/33 tests, all on one defect:
+  during client-side navigation the browser blocks Next.js's
+  dynamically-loaded `loading.tsx` chunks —
+  `apps_admin_src_app_(dashboard)_orders_loading_tsx_….js` and
+  `apps_admin_src_app_(dashboard)_loading_tsx_….js` — because they carry
+  no nonce and `'strict-dynamic'` disables host-based allowlisting
+  (`'self'` is ignored). The harness fails every affected test on the
+  console.error (18 tests). The other 2 (sign-out, `admin-auth.spec.ts:134,186`)
+  time out waiting for the sign-out button after clicking the admin name —
+  the menu never opens. The storefront e2e passes 101/103 under the SAME
+  shared policy, so the mechanism is admin-specific (basePath and/or the
+  `(dashboard)` loading boundaries), not the policy text itself.
+- **Why it matters:** admin navigations log CSP violations in the
+  browser; loading skeletons never render on those routes; and the
+  sign-out menu does not open (an operator cannot sign out from the UI
+  in the e2e's conditions).
+- **Fix:** NOT attempted in this mission. Verified pre-existing: the
+  identical CSP error (same chunks, same policy) and the identical
+  sign-out timeout reproduce on the base `ae0e27f` in a scratch
+  worktree (orders queue spec + sign-out spec, both failing there
+  too). Nothing on this branch touches the policy text (F-SH-02
+  changed only the import path and a return-type annotation; the
+  policy is byte-identical to the base) or the loading files (last
+  touched at the handoff commit `bb7c331`). Every fix changes the
+  approved CSP — dropping `'strict-dynamic'`, adding the chunks' hashes,
+  or changing nonce propagation — so it is an owner decision, recorded
+  as **D-14**. The storefront's passing suite proves the shared CSP
+  code itself is sound.
+- **Tests / verification:** admin e2e on this branch: 13 passed, 20
+  failed (all 20 traced to this defect: 18 CSP console-errors + 2
+  sign-out timeouts). Baseline worktree at `ae0e27f` (hardlinked
+  `node_modules`, removed afterwards): `admin-orders.spec.ts:54`
+  fails with the identical CSP error; `admin-auth.spec.ts:134` fails
+  with the identical 90s timeout at the same line. Storefront e2e on
+  this branch: 101 passed, 2 failed (one flake, one pre-existing
+  `/blog` 500 — see the final report).
+
 ## Shared-layers findings (auditor report `/tmp/fe-audit/shared.md`, 2026-11-27)
 
 Scope: `packages/ui/src` (25 files / 1,426 lines), `packages/types/src`
