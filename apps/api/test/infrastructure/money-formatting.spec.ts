@@ -177,11 +177,24 @@ const ALLOWED: readonly Allowance[] = [
       'customer typed is correct.',
   },
   {
-    file: 'apps/storefront/src/actions/cart-view.actions.ts',
-    snippet: "formatted: '0.00 EGP'",
+    file: 'apps/admin/src/lib/customers.ts',
+    snippet: '${formatMoneyMinor(c.totalSpent)} EGP`',
     why:
-      'Constructing an empty `Money` for an empty cart. The literal IS the `formatted` field ' +
-      'this rule exists to promote, not a hand-formatted amount.',
+      'The customers screen formats the "Total spent" column at the display ' +
+      'edge (F-01): the API sends `totalSpent` in minor units and no ' +
+      '`formattedTotalSpent`, so the mapper formats through the shared ' +
+      '`formatMoneyMinor` — the same rule as the ProductTable allowance ' +
+      'above, and the fix for the old `Math.round` bug.',
+  },
+  {
+    file: 'apps/storefront/src/actions/cart-view.actions.ts',
+    snippet: "currency: 'EGP', formatted: formatMoneyMinor(0)",
+    why:
+      'Constructing an empty `Money` for an empty cart. The `currency` field ' +
+      'is the `Money` type\'s currency code (the API\'s shape), and the ' +
+      '`formatted` value comes from the shared `formatMoneyMinor`, not from ' +
+      'hand formatting — this replaces the old `formatted: \'0.00 EGP\'` ' +
+      'literal (SF-F-09), whose allowance is removed with it.',
   },
   {
     file: 'apps/admin/src/components/settings/ShippingRatesTable.tsx',
@@ -204,7 +217,23 @@ function sourceFiles(root: string): string[] {
       const path = join(directory, entry.name);
 
       if (entry.isDirectory()) {
-        if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
+        /*
+         * Test files assert formatted output and construct `Money` fixtures;
+         * they never render to a user, so they are outside this guard's
+         * purpose ("money reaches a TEMPLATE formatted"). The guard scans
+         * production render paths. Without this, every frontend money test
+         * would need an allowance for its own expectations — and the
+         * stale-allowance check would fail on innocent test rewordings.
+         * The canary below still proves detection: it writes into `src/`
+         * directly, not under `__tests__`.
+         */
+        if (
+          entry.name === 'node_modules' ||
+          entry.name.startsWith('.') ||
+          entry.name === '__tests__' ||
+          entry.name === 'test-support'
+        )
+          continue;
         walk(path);
         continue;
       }
