@@ -15,6 +15,25 @@
 > `cache()`). The audit's own findings and fixes stand; the verification
 > found 20 further defects, 17 fixed, 3 documented — see the verification
 > report §1–2.
+>
+> **Final blockers (2026-11-28) — this report is superseded for final
+> numbers by `MUSE_FRONTEND_FINAL_BLOCKERS_REPORT.md`** (code HEAD
+> `050b5f1`, branch `muse/frontend-final-blockers`). What changed after
+> the verification above: Blocker A fixed the admin CSP with no policy
+> change (D-14 resolved); Blocker B made `/blog` fail soft (200
+> unavailable instead of 500); the last admin failure (`:170`, dead
+> refresh cookie) was a test race, fixed in `050b5f1`. Final numbers:
+> storefront E2E **105/0**, admin E2E **33/0 main + 4/0 unreachable**,
+> frontend Jest **67/66/7**, API Jest **1517/1532 (0 failed)**,
+> 5/5 type-checks, both lints 0 errors, 3/3 production builds, axe
+> **26 combos, 0 violations**. The one known flake is storefront
+> `guest-cart-journey:398` (failed once, passed on re-run — see the
+> verification record §4). Dependencies are still NOT fully reproducible
+> on this machine (Blocker C — sandbox EPERM, 9 importer entries missing);
+> the owner's first real `pnpm install` is still the confirmation. The
+> audit's scores (maintainability 6.5→8, scalability 6→7.5) remain the
+> audit's own estimates with no objective re-measurement — see the
+> blockers report §8F.
 
 - **Branch:** `muse/frontend-architecture-hardening`
 - **HEAD:** `e11199d` (docs commit — this report's reconciliation; code

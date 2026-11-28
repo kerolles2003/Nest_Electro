@@ -944,6 +944,27 @@ P2 ×3, P3 ×1**.
   `proxy.ts` segment for `GET /`). Regression net: new
   `dashboard-loading-fallback.spec.tsx` (no `loading.tsx` under
   `apps/admin/src/app`; the fallback renders its skeleton).
+- **Correction — `:170` (2026-11-28, final phase, `050b5f1`): the
+  "PRE-EXISTING defect" reading above is WRONG, and so is the trace
+  reading it rests on.** The failure was a **test race**, not a product
+  defect: the spec read the cookie jar immediately after `goto`, before
+  the client-side redirect chain had reached the renewal route that
+  deletes the cookie (the dashboard shell streams first through the
+  `Suspense` boundary from Blocker A). The trace claim — "reaching
+  `/login` without ever requesting `/session/renew`" — misread the
+  client-side navigation: the renew request goes out as a client fetch,
+  not a document navigation. Proof: (1) a direct request to the renewal
+  route with the broken cookies returns 303 to `/admin/login` with
+  proper `Max-Age=0` deletions for both session cookies (measured by
+  curl); (2) the fixed test — which only adds a wait for the login URL
+  before the unchanged cookie assertion — **passes**, which is possible
+  only if the browser did reach the renewal route (nothing else deletes
+  the cookie). The clearing code path is byte-identical to the base.
+  Admin E2E main after the fix: **33 passed / 0 failed**. Full
+  investigation: `MUSE_FRONTEND_FINAL_VERIFICATION.md` §3. The proxy
+  gap in the paragraph above was re-measured in the final phase (dev and
+  production builds) and is now the open item in
+  `MUSE_FRONTEND_SECURITY_DECISIONS.md`.
 
 ## Shared-layers findings (auditor report `/tmp/fe-audit/shared.md`, 2026-11-27)
 

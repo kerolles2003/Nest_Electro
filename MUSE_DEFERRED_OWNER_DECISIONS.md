@@ -228,10 +228,26 @@ Last updated: 2026-11-22 (autonomous hardening mission).
   is PRE-EXISTING — it fails identically on the baseline (verified by a
   full baseline re-run, 15/18, where its body error is the same
   `toBeFalsy` failure) — and is a separate session-renewal defect, not
-  a CSP effect. Two adjacent pre-existing findings, found while
-  verifying and NOT fixed here: (1) the proxy never runs for the
-  basePath root, so `GET /admin` is served with NO `Content-Security-
-  Policy` header and no navigation-guard redirect (unauthenticated
-  `curl /admin` returns 200; every other dashboard route carries the
-  header); (2) the `__webpack_nonce__` / hoist dead-ends above, for the
-  record.
+  a CSP effect.
+- **Update — `:170` FIXED 2026-11-28 (final phase, `050b5f1`).** The
+  "pre-existing defect" reading was wrong: the failure was a **test race**,
+  not a product defect. The spec read the cookie jar immediately after
+  `goto('/orders')`, but the deletion happens in the renewal route, which
+  the browser reaches only after the client-side redirect (the dashboard
+  shell streams first through the `Suspense` boundary from Blocker A), so
+  the assertion raced the redirect. Proven by direct probe: the renewal
+  route returns 303 to `/admin/login` with proper `Max-Age=0` deletions
+  for both session cookies. The clearing code path is byte-identical to
+  the base (only the `cache()` wrap in `identity.ts` differs). Fix: await
+  the login URL before the cookie assertion, as the sibling test already
+  does; the assertion is unchanged. Admin E2E main after the fix: **33
+  passed / 0 failed**. Full investigation:
+  `MUSE_FRONTEND_FINAL_VERIFICATION.md` §3.
+- Two adjacent pre-existing findings, found while verifying and NOT fixed
+  here: (1) the proxy never runs for the basePath root, so `GET /admin`
+  is served with NO `Content-Security-Policy` header and no
+  navigation-guard redirect (unauthenticated `curl /admin` returns 200;
+  every other dashboard route carries the header) — re-measured in the
+  final phase (dev and production builds) and recorded as the open item
+  in `MUSE_FRONTEND_SECURITY_DECISIONS.md`; (2) the `__webpack_nonce__` /
+  hoist dead-ends above, for the record.
