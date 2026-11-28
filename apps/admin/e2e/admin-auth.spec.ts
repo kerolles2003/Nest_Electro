@@ -164,7 +164,13 @@ test.describe('signing out', () => {
       .refreshToken;
 
     await page.getByRole('button', { name: DEV_ADMIN_NAME }).click();
-    await page.getByRole('button', { name: /sign out/i }).click();
+    // `menuitem`, not `button`: the sign-out control is a Radix
+    // `DropdownMenuItem` (`asChild` on a `<button>`), and Radix gives the
+    // item the `menuitem` role — `getByRole('button')` never matches it,
+    // so the old locator waited 90 s for a button that cannot exist even
+    // though the menu is open and "Sign Out" is on screen (the menu opens
+    // fine; the failure was the locator, not the menu or the CSP).
+    await page.getByRole('menuitem', { name: /sign out/i }).click();
     await page.waitForURL(new RegExp(`${route('/login')}$`), { timeout: 30_000 });
 
     const names = (await context.cookies()).map((cookie) => cookie.name);
@@ -187,7 +193,9 @@ test.describe('signing out', () => {
     await signInAsAdmin(page);
 
     await page.getByRole('button', { name: DEV_ADMIN_NAME }).click();
-    await page.getByRole('button', { name: /sign out/i }).click();
+    // `menuitem`, not `button` — see the REVOKES test above: Radix gives
+    // the sign-out item the `menuitem` role.
+    await page.getByRole('menuitem', { name: /sign out/i }).click();
     await page.waitForURL(new RegExp(`${route('/login')}$`), { timeout: 30_000 });
 
     await page.goto(route('/orders'));
