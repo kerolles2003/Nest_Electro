@@ -2,10 +2,26 @@
 /// baked into the source; the default targets the Android emulator host
 /// (`10.0.2.2`) mapping to the dev API on the host machine.
 abstract final class ApiConfig {
+  static const String _emulatorDefault = 'http://10.0.2.2:3002/api/v1';
+
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:3002/api/v1',
+    defaultValue: _emulatorDefault,
   );
+
+  /// True when no `--dart-define=API_BASE_URL` was passed at build time.
+  static bool get usesEmulatorDefault => baseUrl == _emulatorDefault;
+
+  /// Throws in release builds that were built without `API_BASE_URL`, so a
+  /// release APK can never silently point at the emulator-only address.
+  static void ensureConfiguredFor({required bool isRelease}) {
+    if (isRelease && usesEmulatorDefault) {
+      throw StateError(
+        'API_BASE_URL is not set. Build release with '
+        '--dart-define=API_BASE_URL=https://<your-api>/api/v1',
+      );
+    }
+  }
 
   /// Optional Cloudinary cloud name (`--dart-define=CLOUDINARY_CLOUD_NAME`).
   /// When set, image URLs use the Cloudinary shape; otherwise the local

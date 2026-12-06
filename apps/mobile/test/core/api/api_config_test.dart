@@ -25,4 +25,21 @@ void main() {
       expect(ApiConfig.baseUrl, 'http://10.0.2.2:3002/api/v1');
     });
   });
+
+  group('ApiConfig.ensureConfiguredFor', () {
+    test('throws in release when API_BASE_URL was not provided', () {
+      expect(ApiConfig.usesEmulatorDefault, isTrue);
+      expect(
+        () => ApiConfig.ensureConfiguredFor(isRelease: true),
+        throwsStateError,
+      );
+    });
+
+    test('allows the emulator default in debug/profile', () {
+      expect(
+        () => ApiConfig.ensureConfiguredFor(isRelease: false),
+        returnsNormally,
+      );
+    });
+  });
 }
