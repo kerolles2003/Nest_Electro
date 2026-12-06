@@ -125,6 +125,15 @@ jobs:
       # this variable's absence used to fail the gate in globalSetup, before
       # any test ran, for a reason that had nothing to do with the code.
       NEST_TEST_MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=nest-test-rs0
+      # Jest heap headroom. The full API suite's peak heap is ~1.9 GB,
+      # measured locally on Node 20 — right at Node's ~2 GB default limit
+      # for this runner size. At the limit the worker OOMs (exit 134) and,
+      # before that, multi-second GC pauses stall the event loop, which
+      # surfaces as flaky socket errors (ECONNRESET) in the concurrency
+      # specs. 4 GB is comfortably above the measured peak and well below
+      # the runner's memory. This is a CI-only setting; local runs use
+      # NODE_OPTIONS the same way when the default limit is too small.
+      NODE_OPTIONS: --max-old-space-size=4096
 
     steps:
       - uses: actions/checkout@v4
