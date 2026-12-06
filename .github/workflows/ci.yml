@@ -165,26 +165,30 @@ jobs:
            }
            print("replica set " + h.setName + " PRIMARY at " + h.me + ", server " + db.version());'
 
-      # F-15 — the suite cannot pass against an empty database.
+      # NO seed / indexes step here — deliberately, and do NOT re-add one.
       #
-      # Measured, not assumed. Against a fresh Mongo the run is 333 failed /
-      # 194 passed, every failure reading "seed category development-boards is
-      # missing — run `pnpm --filter api seed`".
-      - name: Seed the catalogue
-        run: pnpm --filter api seed
-
-      # Seeding alone is NOT sufficient, which the original F-15 write-up did
-      # not capture. With data but no indexes the run is still 19 failed / 508
-      # passed: the index-usage, idempotency, transaction-atomicity and
-      # concurrency suites assert on index behaviour, `autoIndex` is off
-      # (deliberately — index creation is a release step, not a side effect of
-      # booting), and a fresh database therefore has no order_user_history,
-      # order_admin_queue or idempotency_key_unique for them to observe.
+      # F-15 history: the suite once needed external seeding (333 failed /
+      # 194 passed against an empty database, then 19 failed / 508 passed
+      # with data but no indexes). That is why this job used to run
+      # `pnpm --filter api seed` and `pnpm --filter api indexes:sync`.
       #
-      # With both steps the run is 538/538 green.
-      - name: Create the indexes
-        run: pnpm --filter api indexes:sync
-
+      # The Jest harness has since taken that over: globalSetup
+      # (apps/api/test/setup/prepare-scratch-database.ts ->
+      # ensureCleanScratchDatabase in
+      # apps/api/src/database/testing/scratch-database.ts) seeds the
+      # per-run scratch database itself — syncDeclaredIndexes,
+      # seedDevelopmentCatalogue, seedShippingRates, seedDevelopmentAdmin —
+      # so the suites no longer read anything the job prepared.
+      #
+      # Re-adding an external seed step would not just be redundant, it
+      # breaks the gate: it creates `nest_electronics_ci` on this same
+      # server, and the harness guard refuses to run on a server that
+      # contains any non-test database ("Test server contains non-test
+      # databases; shared/developer instances are forbidden"), so the
+      # gate fails in globalSetup before a single test runs. That is
+      # exactly how this job went red. If a suite ever needs data the
+      # harness does not seed, add it to ensureCleanScratchDatabase,
+      # never to this job.
       - name: Transaction gate
         run: pnpm --filter api test
 
