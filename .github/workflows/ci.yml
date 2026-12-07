@@ -201,6 +201,18 @@ jobs:
       - name: Transaction gate
         run: pnpm --filter api test
 
+      # Failure evidence, captured BEFORE the container is torn down below.
+      # A bare `read ECONNRESET` is a server-side event as much as a
+      # client-side one, and the mongod log is the only place it is
+      # recorded — but `down -v` destroys the container and its log with
+      # it. This step runs only on failure and never affects the outcome;
+      # if the gate is green it does nothing at all.
+      - name: Capture MongoDB logs on failure
+        if: failure()
+        run: |
+          docker compose -f docker-compose.dev.yml -f docker-compose.ci.yml logs mongo || true
+          docker ps || true
+
       # Cleanup only. `if: always()` releases the container after a failure; it
       # does not affect the job outcome, and no step above can be skipped by it.
       - name: Stop MongoDB

@@ -13,10 +13,33 @@
 # `docker compose -f docker-compose.dev.yml` on a developer machine.
 #
 #   docker compose -f docker-compose.dev.yml -f docker-compose.ci.yml up -d --wait
+#
+# Host networking (added Dec 2026, PR #8): the driver talks to mongod
+# directly on loopback, with no Docker published-port hop in between.
+#
+# Why: the Transaction gate failed on PR #8 with `read ECONNRESET` in exactly
+# the three 8-way concurrency tests of test/users/addresses.spec.ts, CI-only.
+# The failure was reproduced nowhere locally — not on MongoDB 8.0.12 or 8.0.20,
+# not on a fresh or a warm server, not with the suite first or last, not with
+# a healthcheck-equivalent connection churn running — and the identical 8-way
+# pattern in test/cart/cart.spec.ts passes in CI. What is left that is
+# CI-only and sits on the TCP path between the driver and mongod is Docker's
+# published-port forwarding (docker-proxy + DNAT): the one component that can
+# reset a socket and that a local direct mongod never has. Host networking
+# removes exactly that component and nothing else — same image, same replica
+# set, same healthcheck, same commands.
+#
+# Loopback bind is load-bearing here: in host mode the container shares the
+# runner's network namespace, so `--bind_ip_all` would listen on every
+# interface of an ephemeral runner, including its public one, with no auth.
+# `--bind_ip 127.0.0.1` keeps mongod on loopback only, exactly as the
+# published `127.0.0.1:27017:27017` mapping did. The `ports:` mapping in the
+# dev file is ignored in host mode (compose warns, continues).
 
 services:
   mongo:
-    command: ["--replSet", "nest-test-rs0", "--bind_ip_all"]
+    network_mode: host
+    command: ["--replSet", "nest-test-rs0", "--bind_ip", "127.0.0.1"]
     healthcheck:
       test: >
         mongosh --quiet --eval "
