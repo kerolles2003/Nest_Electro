@@ -3,8 +3,9 @@
 import { TableScroll } from '@/components/ui/admin';
 
 
-import { useState, useTransition, useEffect } from 'react';
+import { useState, useTransition } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useDebouncedQueryParam } from '@/hooks/use-debounced-query-param';
 import Image from 'next/image';
 import { Pagination } from '@nest/ui';
 import { StatusBadge } from '@/components/ui/status-badge';
@@ -17,7 +18,7 @@ import {
 } from 'lucide-react';
 
 interface ReviewsTableProps {
-  initialReviews: (Review & { product?: { name_en: string; slug: string } | null })[];
+  reviews: (Review & { product?: { name_en: string; slug: string } | null })[];
   currentPage: number;
   totalPages: number;
   total: number;
@@ -58,52 +59,21 @@ function StarRating({ rating }: { rating: number }) {
   );
 }
 
-export function ReviewsTable({ initialReviews, currentPage, totalPages, total, stats }: ReviewsTableProps) {
+export function ReviewsTable({ reviews, currentPage, totalPages, total, stats }: ReviewsTableProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { addToast } = useToast();
   const [isPending, startTransition] = useTransition();
-  const [reviews, setReviews] = useState(initialReviews);
-  const [searchInput, setSearchInput] = useState(searchParams.get('search') || '');
+  const {
+    input: searchInput,
+    setInput: setSearchInput,
+    value: search,
+    updateQueryParam,
+  } = useDebouncedQueryParam({ basePath: '/reviews', startTransition });
   const [loadingId, setLoadingId] = useState<string | null>(null);
 
-  useEffect(() => {
-    setReviews(initialReviews);
-  }, [initialReviews]);
-
-  const search = searchParams.get('search') || '';
   const statusFilter = searchParams.get('status') || '';
   const hasFilters = search || statusFilter;
-
-  useEffect(() => {
-    if (searchInput === search) return;
-    const timer = setTimeout(() => {
-      const params = new URLSearchParams(searchParams.toString());
-      if (searchInput) {
-        params.set('search', searchInput);
-      } else {
-        params.delete('search');
-      }
-      params.set('page', '1');
-      startTransition(() => {
-        router.push(`/reviews?${params.toString()}`);
-      });
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [searchInput, search, router, searchParams]);
-
-  const updateQueryParam = (key: string, value: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (value) {
-      params.set(key, value);
-    } else {
-      params.delete(key);
-    }
-    if (key !== 'page') params.set('page', '1');
-    startTransition(() => {
-      router.push(`/reviews?${params.toString()}`);
-    });
-  };
 
   const handlePageChange = (page: number) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -126,9 +96,9 @@ export function ReviewsTable({ initialReviews, currentPage, totalPages, total, s
       fd.set('reviewId', reviewId);
       fd.set('status', status);
       const result = await updateReviewStatusAction(fd);
-      if (result.success) {
+      if (result.ok) {
         addToast(`Review ${status}`, 'success');
-        setReviews(prev => prev.map(r => r.id === reviewId ? { ...r, moderation_status: status as any } : r));
+        router.refresh();
       } else {
         addToast(result.error ?? 'Failed to update review', 'error');
       }
@@ -144,9 +114,9 @@ export function ReviewsTable({ initialReviews, currentPage, totalPages, total, s
     setLoadingId(reviewId);
     try {
       const result = await deleteReviewAction(reviewId);
-      if (result.success) {
+      if (result.ok) {
         addToast('Review deleted', 'success');
-        setReviews(prev => prev.filter(r => r.id !== reviewId));
+        router.refresh();
       } else {
         addToast(result.error ?? 'Failed to delete review', 'error');
       }
@@ -354,7 +324,7 @@ export function ReviewsTable({ initialReviews, currentPage, totalPages, total, s
                         <StatusBadge status={review.moderation_status ?? 'pending'} />
                       </td>
                       <td className="px-5 py-3 text-right">
-                        <span className="text-[11px] text-muted-foreground">{formatRelativeTime(review.created_at)}</span>
+                        <span className="text-[11px] text-muted-foreground">{review.created_at ? formatRelativeTime(review.created_at) : '—'}</span>
                       </td>
                       <td className="px-5 py-3 text-right">
                         <div className="flex items-center justify-end gap-0.5 opacity-60 group-hover:opacity-100 transition-opacity">

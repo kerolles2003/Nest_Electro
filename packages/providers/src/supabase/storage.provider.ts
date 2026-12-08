@@ -10,7 +10,9 @@ export class SupabaseStorageProvider implements IStorageRepository {
       .upload(path, file, {
         cacheControl: '3600',
         upsert: true,
-        contentType,
+        // Spread conditionally: Supabase's options type is exact-optional,
+        // so an explicit `contentType: undefined` does not satisfy it.
+        ...(contentType === undefined ? {} : { contentType }),
       });
 
     if (error) {

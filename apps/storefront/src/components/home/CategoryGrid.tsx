@@ -3,8 +3,9 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowRight, Battery, Cable, Cpu, Gauge, HardDrive, Radio, Wifi, Zap } from 'lucide-react';
+import { Battery, Cable, Cpu, Gauge, HardDrive, Radio, Wifi, Zap } from 'lucide-react';
 import type { Category } from '@nest/types';
+import { SectionHeading } from '@/components/home/SectionHeading';
 
 interface CategoryGridProps {
   categories: Category[];
@@ -31,16 +32,12 @@ export function CategoryGrid({ categories }: CategoryGridProps) {
 
   return (
     <section className="container-nest section-gap">
-      <div className="section-heading animate-impeccable-reveal">
-        <div>
-          <p className="section-kicker">Shop Components by Category</p>
-          <h2 className="section-title">All categories</h2>
-        </div>
-        <Link href="/categories" className="section-link group/btn">
-          View All
-          <ArrowRight className="h-4 w-4 transition-transform group-hover/btn:translate-x-1" />
-        </Link>
-      </div>
+      <SectionHeading
+        kicker="Shop Components by Category"
+        title="All categories"
+        href="/categories"
+        linkLabel="View All"
+      />
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
         {roots.map((cat, index) => {
@@ -92,7 +89,7 @@ function CategoryImage({ src, alt, fallbackIcon, priority }: { src: string, alt:
         fill
         className="object-contain"
         sizes="120px"
-        priority={priority}
+        priority={priority ?? false}
         onError={() => setError(true)}
       />
     </div>

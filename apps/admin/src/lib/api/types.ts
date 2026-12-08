@@ -19,7 +19,10 @@ export interface PaginationMeta {
   total: number;
   totalPages: number;
   hasNext: boolean;
-  hasPrevious: boolean;
+  // `hasPrev`, not `hasPrevious`: the served `PaginationMetaDto`
+  // (docs/api/openapi.v1.json) and the live API both send `hasPrev`.
+  // The old name read `undefined` off every real response.
+  hasPrev: boolean;
 }
 
 export interface PagedEnvelope<T> {
@@ -44,7 +47,10 @@ export interface AuthUser {
   fullName: string;
   phone: string | null;
   role: Role;
-  emailVerifiedAt: string | null;
+  // `emailVerified: boolean`, not `emailVerifiedAt`: the served
+  // `AuthUserDto` sends the boolean. `emailVerifiedAt` is a DB-internal
+  // field the wire never carries.
+  emailVerified: boolean;
   lastLoginAt: string | null;
   createdAt: string;
 }
@@ -300,11 +306,12 @@ export interface AdminCustomerSummary {
   fullName: string;
   phone: string | null;
   role: Role;
-  emailVerifiedAt: string | null;
+  // `emailVerified: boolean` — see `AuthUser` above; the served
+  // `AdminCustomerDto` sends the boolean, never the timestamp.
+  emailVerified: boolean;
   createdAt: string;
   orderCount: number;
   totalSpent: number;
-  formattedTotalSpent: string;
   lastOrderAt: string | null;
 }
 

@@ -1,8 +1,5 @@
-'use client';
-
-import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
 import { ProductCard, ProductCardSkeleton } from '@/components/ProductCard';
+import { SectionHeading } from '@/components/home/SectionHeading';
 import type { ProductCardDTO } from '@nest/types';
 
 interface FeaturedProductsProps {
@@ -14,16 +11,12 @@ export function FeaturedProducts({ products }: FeaturedProductsProps) {
 
   return (
     <section className="container-nest section-gap">
-      <div className="section-heading animate-impeccable-reveal">
-        <div>
-          <p className="section-kicker">Popular for Robotics & Graduation Projects</p>
-          <h2 className="section-title">Featured components</h2>
-        </div>
-        <Link href="/products?sort=featured" className="section-link group/btn">
-          Shop more
-          <ArrowRight className="h-4 w-4 transition-transform group-hover/btn:translate-x-1" />
-        </Link>
-      </div>
+      <SectionHeading
+        kicker="Popular for Robotics & Graduation Projects"
+        title="Featured components"
+        href="/products?sort=featured"
+        linkLabel="Shop more"
+      />
 
       <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-8">
         {products.map((product, index) => (

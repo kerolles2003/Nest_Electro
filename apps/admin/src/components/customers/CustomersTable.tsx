@@ -3,8 +3,9 @@
 import { TableScroll, StatCard } from '@/components/ui/admin';
 
 
-import { useState, useTransition, useEffect } from 'react';
+import { useTransition } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useDebouncedQueryParam } from '@/hooks/use-debounced-query-param';
 import Image from 'next/image';
 import { Pagination } from '@nest/ui';
 import {
@@ -21,7 +22,7 @@ interface Customer {
 }
 
 /**
- * What one customer has spent, as the SERVER formatted it.
+ * What one customer has spent, as the table renders it.
  *
  * `total` used to be `totalSpent` — a number the API documents as *"lifetime
  * spend in MINOR UNITS"* — printed as `EGP {total.toLocaleString()}`. Every row
@@ -29,10 +30,10 @@ interface Customer {
  * "EGP 5,000".
  *
  * It is the same defect the stat strip above the table had, found the same way
- * and one commit apart, which is why there is now a test that scans for the
- * shape rather than a resolution to be careful. `AdminCustomerSummary` carries
- * `formattedTotalSpent` for exactly this, and that is what crosses the boundary
- * now — a string, so there is nothing left to divide by anything.
+ * and one commit apart. `orderMap` carries the pre-formatted string now — see
+ * `buildCustomerOrderMap` in `@/lib/customers`, which formats the API's minor
+ * units through the shared money module. A string crosses the boundary, so
+ * there is nothing left to divide by anything.
  */
 interface CustomerOrderStats {
   count: number;
@@ -74,27 +75,13 @@ export function CustomersTable({ initialCustomers, orderMap, currentPage, totalP
   const router = useRouter();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
-  const [searchInput, setSearchInput] = useState(searchParams.get('search') || '');
+  const {
+    input: searchInput,
+    setInput: setSearchInput,
+    value: search,
+  } = useDebouncedQueryParam({ basePath: '/customers', startTransition });
 
-  const search = searchParams.get('search') || '';
   const hasFilters = !!search;
-
-  useEffect(() => {
-    if (searchInput === search) return;
-    const timer = setTimeout(() => {
-      const params = new URLSearchParams(searchParams.toString());
-      if (searchInput) {
-        params.set('search', searchInput);
-      } else {
-        params.delete('search');
-      }
-      params.set('page', '1');
-      startTransition(() => {
-        router.push(`/customers?${params.toString()}`);
-      });
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [searchInput, search, router, searchParams]);
 
   const handlePageChange = (page: number) => {
     const params = new URLSearchParams(searchParams.toString());

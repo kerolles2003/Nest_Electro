@@ -5,7 +5,8 @@ import { Menu, X, ChevronRight, ChevronDown } from "lucide-react";
 import { MAIN_NAV_LINKS } from '@nest/config/constants';
 import { Category } from '@nest/types';
 import Link from 'next/link';
-import { SearchBar } from './search-bar';
+import { SearchBar } from '@/components/SearchBar';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { cn } from '@nest/ui';
 
 interface MobileMenuProps {
@@ -192,6 +193,17 @@ export function MobileMenu({ categories }: MobileMenuProps) {
               {rootCategories.map(cat => renderCategory(cat))}
             </div>
           )}
+        </div>
+
+        {/*
+         * The theme control lives here on phones: the header toggle is
+         * hidden below `sm` (the action cluster overflows the 360px
+         * viewport with it in it), so the drawer is the mobile home for
+         * it. Same button, same behaviour.
+         */}
+        <div className="flex items-center justify-between px-4 py-3 border-t border-border">
+          <span className="text-[14px] font-bold text-foreground uppercase tracking-wider">Theme</span>
+          <ThemeToggle />
         </div>
       </div>
     </>

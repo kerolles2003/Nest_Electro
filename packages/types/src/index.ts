@@ -3,3 +3,4 @@ export * from './domain';
 export * from './enums';
 export * from './schemas';
 export * from './dtos';
+export * from './money';

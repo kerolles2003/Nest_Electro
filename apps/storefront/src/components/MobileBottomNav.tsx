@@ -11,7 +11,8 @@ import { ROUTES } from '@nest/config/constants';
 
 export function MobileBottomNav() {
   const pathname = usePathname();
-  const { openCart } = useUIStore();
+  // Selector, not a whole-store subscription (SF-F-04).
+  const openCart = useUIStore((s) => s.openCart);
   // The server's count, for the same cart the drawer and the header show.
   const { totalQuantity: totalItems } = useCart();
   const viewer = useViewer();

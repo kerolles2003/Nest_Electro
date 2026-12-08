@@ -112,7 +112,15 @@ test.describe('when the identity CANNOT be fetched', () => {
 
     await page.goto(`${DEAD_API_BASE_URL}${route('/')}`, { waitUntil: 'domcontentloaded' });
 
-    const awaiting = page.getByText('Awaiting confirmation').locator('..');
+    // Two levels up, not one: `getByText` resolves to the label's `<span>`,
+    // whose parent is only the label row (`<div class="admin-stat-label">`
+    // — label + icon, never a value). The value lives in the sibling
+    // `<p class="admin-stat-value">`, so the check must target the stat's
+    // `<article>`, which holds label + value + description. The old locator
+    // could never contain the em dash, on any branch — the product renders
+    // it correctly (`show(null)` → "—"), the test was looking in the wrong
+    // element.
+    const awaiting = page.getByText('Awaiting confirmation').locator('../..');
 
     await expect(awaiting).toContainText('—');
     await expect(awaiting).not.toContainText(/\b0\b/);

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Albert_Sans, Urbanist } from "next/font/google";
+import { cookies } from "next/headers";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { CartDrawer } from "@/components/CartDrawer";
@@ -9,6 +10,8 @@ import { ToastProvider } from "@nest/ui";
 import { SiteProviders } from "@/components/providers/SiteProviders";
 import { GuestCartMerge } from "@/components/cart/GuestCartMerge";
 import { readViewer } from "@/lib/api/viewer";
+import { categoryTree } from "@/lib/api/category-tree";
+import { readCartView } from "@/actions/cart-view.actions";
 import "./globals.css";
 
 const albertSans = Albert_Sans({
@@ -37,27 +40,57 @@ export const metadata: Metadata = {
  * It is `async` for that reason, which makes every route dynamic. That is
  * already true: the header shows a per-customer cart and a per-customer name,
  * so a cached shell would be a shell showing somebody else's.
+ *
+ * The viewer read and the category-tree fetch are independent, so they start
+ * together with one `Promise.all` — awaiting them one after the other cost
+ * two sequential API round-trips before first paint on every route. The
+ * tree is handed to the Navbar as a prop; the Navbar itself is a pure
+ * function of it.
+ *
+ * The initial cart rides along for the same reason. The header badge, the
+ * drawer and `/cart` all read `useCart()`, and until now its first value
+ * came from a client-side read after hydration — so every first paint showed
+ * an empty basket that then filled in. `readCartView([])` is the same
+ * server action the client calls, with no guest lines: the server cannot see
+ * the browser's basket, so for a visitor it returns the empty cart (no API
+ * call) and the client re-prices the guest lines after hydration exactly as
+ * before; for a signed-in customer it returns the account cart, so the
+ * badge and `/cart` paint with real numbers. A failed read returns `null`
+ * and the client effect re-reads, as it always did.
  */
 export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const viewer = await readViewer();
+  const [viewer, categories, initialCartView] = await Promise.all([
+    readViewer(),
+    categoryTree(),
+    readCartView([]),
+  ]);
+  // The theme the server renders: the `nest-theme` cookie the store writes
+  // (see `stores/ui-store.ts`). A saved `dark` renders the `dark` class
+  // into the HTML itself — first paint is correct with no inline script.
+  // `system`/missing resolves on the client (the store init applies the OS
+  // preference after hydration); only a first-visit system-dark user can
+  // flash, and the init writes the cookie, so the next load is
+  // server-correct. The class is a plain attribute, so unlike a script's
+  // `nonce` it cannot mismatch hydration.
+  const themeCookie = (await cookies()).get('nest-theme')?.value;
 
   return (
     <html
       lang="en"
       data-storefront-theme="woodmart"
       data-scroll-behavior="smooth"
-      className={`${albertSans.variable} ${urbanist.variable} font-sans antialiased`}
+      className={`${albertSans.variable} ${urbanist.variable} font-sans antialiased${themeCookie === 'dark' ? ' dark' : ''}`}
       suppressHydrationWarning
     >
       <body suppressHydrationWarning className="min-h-screen bg-background text-foreground font-sans transition-colors duration-200">
         <ToastProvider>
           <NuqsAdapter>
-            <SiteProviders viewer={viewer}>
-              <Navbar />
+            <SiteProviders viewer={viewer} initialCart={initialCartView.cart}>
+              <Navbar categories={categories} />
               <main className="pb-16 md:pb-0">{children}</main>
               <Footer />
               <MobileBottomNav />

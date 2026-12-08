@@ -61,15 +61,18 @@ export async function adjustStockAction(input: {
   await requireAdminActor();
 
   /*
-   * Two checks are made here and only two, both because they are about the
-   * REQUEST being well formed rather than about the rule:
+   * Three checks are made here, all because they are about the REQUEST being
+   * well formed rather than about the rule:
    *
    *   - a non-integer delta cannot be sent as JSON `delta` at all
    *   - a type outside the three an operator may post is a caller bug, not
    *     something to show an operator a server error for
+   *   - a reason shorter than 3 characters is not a record — the order moves
+   *     require ≥ 3 for the same reason, and the history entry is the audit
+   *     trail for stock
    *
-   * Everything else — the non-zero delta, the reason length, the floor at zero,
-   * whether the product exists — is the API's, and its message is shown.
+   * Everything else — the non-zero delta, the floor at zero, whether the
+   * product exists — is the API's, and its message is shown.
    */
   if (!Number.isInteger(input.delta)) {
     return { ok: false, error: 'Enter a whole number of units.' };
@@ -77,6 +80,10 @@ export async function adjustStockAction(input: {
 
   if (!ADJUSTMENT_TYPES.includes(input.type)) {
     return { ok: false, error: 'Choose what kind of movement this is.' };
+  }
+
+  if (input.reason.trim().length < 3) {
+    return { ok: false, error: 'Say why the stock changed — it is recorded in the history.' };
   }
 
   const res = await tryApi(() =>

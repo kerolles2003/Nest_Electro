@@ -106,12 +106,20 @@ export default async function CheckoutPage({
     );
   }
 
-  const quoteResult = await tryApi(() => api.quote(selected.id));
+  // The quote and the payment-methods list are independent: start both
+  // before awaiting either, instead of paying for two round-trips in
+  // sequence. `tryApi` never throws, so awaiting the promises separately
+  // preserves the exact failure semantics below (a failed quote still renders
+  // the error shell; a failed methods call still degrades to COD-only).
+  const quotePromise = tryApi(() => api.quote(selected.id));
 
   // Manual payment availability is configuration, not catalogue data: when
   // the owner has not configured a method, it is simply not offered (D01).
   // A failure here must not block COD checkout, so it degrades to COD-only.
-  const paymentMethodsResult = await tryApi(() => api.getPaymentMethods());
+  const paymentMethodsPromise = tryApi(() => api.getPaymentMethods());
+
+  const quoteResult = await quotePromise;
+  const paymentMethodsResult = await paymentMethodsPromise;
   const paymentMethods = paymentMethodsResult.ok
     ? paymentMethodsResult.data.data
     : { availableMethods: ['COD' as const], walletNumber: null, instapayAddress: null, whatsappNumber: null };

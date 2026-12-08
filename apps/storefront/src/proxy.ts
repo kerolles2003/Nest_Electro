@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { logAuthFailure } from '@/lib/logger';
 import { PATH_HEADER } from '@/lib/api/renewal';
-import { cspRequest } from '../../../packages/config/src/content-security-policy';
+import { cspRequest } from '@nest/config/csp';
 
 /**
  * The navigation guard.

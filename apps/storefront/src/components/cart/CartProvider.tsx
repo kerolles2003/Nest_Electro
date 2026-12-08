@@ -47,7 +47,7 @@ import type { Cart } from '@/lib/api/types';
  */
 
 interface CartContextValue {
-  /** The priced cart. Null only before the first read completes, or after a failure. */
+  /** The priced cart. Null only when the server had none to give and the first client read has not completed, or after a failure. */
   readonly cart: Cart | null;
   /** True while a read or a write is in flight. */
   readonly busy: boolean;
@@ -77,6 +77,7 @@ export function useCart(): CartContextValue {
 
 export function CartProvider({
   signedIn: signedInFromServer,
+  initialCart,
   children,
 }: {
   /**
@@ -87,10 +88,18 @@ export function CartProvider({
    * the point of storing it that way.
    */
   signedIn: boolean;
+  /**
+   * The cart the server already read (see the root layout): the account cart
+   * for a signed-in customer, the empty cart for a visitor, `null` when the
+   * read failed. The provider still re-reads after hydration — prices move,
+   * and the server's answer is a first paint, not a promise — but the badge,
+   * the drawer and `/cart` no longer paint an empty basket first.
+   */
+  initialCart: Cart | null;
   children: ReactNode;
 }) {
-  const [cart, setCart] = useState<Cart | null>(null);
-  const [busy, setBusy] = useState(true);
+  const [cart, setCart] = useState<Cart | null>(initialCart);
+  const [busy, setBusy] = useState(initialCart === null);
   const [error, setError] = useState<string | null>(null);
   const [signedIn, setSignedIn] = useState(signedInFromServer);
 

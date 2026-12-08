@@ -71,6 +71,18 @@ Last updated: 2026-11-22 (autonomous hardening mission).
 - **Safest temporary behavior:** No change made autonomously; current behaviour preserved.
 - **Work that continues:** Everything; the blog is outside the commerce scope.
 - **Blocks:** Nothing for dev/staging; a known storefront wart for production.
+- **Update — Blocker B, 2026-11-28 (`muse/frontend-final-blockers`):** option (a)
+  was implemented as the interim behaviour, not as a decision on the blog
+  model: when Supabase is unconfigured (or a blog query fails), `/blog` and
+  `/blog/[slug]` now answer 200 with an honest "blog currently unavailable"
+  notice (`BlogUnavailable`) instead of a 500 — no fake posts, no silent
+  empty list, and the failure is logged server-side. The underlying question
+  above is STILL OPEN: whether the blog gets a real model in the API, a
+  configured Supabase project, or is removed from navigation. The fail-soft
+  decides none of that; it only stops the unconfigured state from looking
+  like a server error. `e2e/blog-unavailable.spec.ts` pins the unconfigured
+  behaviour and must be replaced by a live-blog spec if Supabase is ever
+  configured for e2e.
 
 ## D-08 — Phase-8 domains (coupons, reviews) scope
 
@@ -80,6 +92,23 @@ Last updated: 2026-11-22 (autonomous hardening mission).
 - **Safest temporary behavior:** Pages render honestly (crash fixed in session 8); no backend invented.
 - **Work that continues:** Everything in commerce scope.
 - **Blocks:** Production completeness for those two features only.
+- **Frontend audit note (F-AD-01, P0 — 2026-11-27):** the migration is also a
+  security fix, not just a feature: until it lands, (a) all coupon/review
+  reads and writes go through the anon-key Supabase client, so Row-Level
+  Security is the only authorization boundary — the API's `RolesGuard`
+  never sees them; (b) `logAdminAction()` refuses every write for API
+  admins (Mongo ObjectId vs the `admin_audit_logs.admin_id` foreign key),
+  so coupon create/update/toggle/delete and review moderate/delete are
+  **unaudited** while the UI implies they are — the skip is loud (one
+  warning per process, attributable to the acting admin) but the trail
+  is still empty; (c) deletes are hard deletes with no soft-delete or
+  restore, guarded only by a native `confirm()`. The migration path:
+  build the two domains in the NestJS API like every other domain
+  (coupon/review models, admin endpoints behind `RolesGuard`, audit
+  through the API's actor recording), then point the admin screens at
+  the API and delete the Supabase-direct actions. Frontend-only
+  compensating steps are done (typed queries, F-SH-10); nothing further
+  can be fixed from the frontend.
 
 ## D-09 — Orphan media files (384 files, ~478 MB — remeasured 2026-11-22)
 
@@ -105,7 +134,11 @@ Last updated: 2026-11-22 (autonomous hardening mission).
 - **Question:** Run and triage `pnpm audit` on a networked machine?
 - **Why it matters:** The sandbox proxy blocks the audit endpoint, so dependency vulnerability status is unknown.
 - **Options:** Run it on the owner's machine and share results, or accept the gap for now.
-- **Safest temporary behavior:** No dependency changed blind; lockfile untouched by all missions.
+- **Safest temporary behavior:** No dependency changed blind; the lockfile
+  was first changed by the frontend-architecture mission (F-SH-11,
+  2026-11-27 — aligned `@supabase/ssr`, dropped unused deps; see
+  `MUSE_ARCHITECTURE_REFACTOR_LOG.md`), verified by an importer-vs-manifest
+  script because `pnpm install` cannot chown in the sandbox.
 - **Work that continues:** Everything.
 - **Blocks:** Production readiness sign-off.
 
@@ -117,3 +150,104 @@ Last updated: 2026-11-22 (autonomous hardening mission).
 - **Safest temporary behavior:** Local browser verification continues (used by every mission).
 - **Work that continues:** Everything.
 - **Blocks:** Nothing; a quality-hardening opportunity.
+
+## D-13 — Dark-mode scope: storefront dark primary + admin dark mode (F-SH-09)
+
+- **Question:** (1) In dark mode, should the storefront's primary stay
+  crimson (`#cf3549`, the brand colour) or switch to cyan (`#00d4ff`,
+  the current `.dark` value in `apps/storefront/src/app/globals.css`)?
+  (2) Should the admin get a dark mode, or is it explicitly light-only?
+- **Why it matters:** dark mode currently flips the brand colour to a
+  second, undocumented hue, and half the product (admin) cannot be used
+  in dark mode at all. The shared `Toast` is already dark-safe
+  (theme tokens, F-SH-13) and the theme no longer flashes on load
+  (cookie-read server render, F-SF-11) — what remains is the colour decision
+  and the admin scope.
+- **Options:** (1a) Keep crimson in both modes (one brand colour);
+  (1b) keep the cyan dark primary (a deliberate second brand accent —
+  needs documenting if chosen). (2a) Add the same `.dark` block to the
+  admin; (2b) record "admin is light-only" and leave it.
+- **Safest temporary behavior:** Nothing changes — storefront dark mode
+  works as today (cyan primary), admin stays light-only. No code
+  assumes an answer.
+- **Work that continues:** Everything.
+- **Blocks:** Dark-mode consistency only.
+
+## D-14 — Admin CSP blocks Next.js's own `loading.tsx` chunks; sign-out menu never opens (F-AD-11)
+
+- **Question:** How should the admin's Content Security Policy change so
+  Next.js's dynamically-loaded `loading.tsx` chunks are allowed — drop
+  `'strict-dynamic'`, add the chunks' hashes, or change how the nonce
+  propagates to dynamic scripts?
+- **Why it matters:** with `'strict-dynamic'` in
+  `script-src`, the browser blocks the admin's `loading.tsx` chunks
+  (they carry no nonce) on every client-side navigation, logging a CSP
+  violation; the loading skeletons never render, and the sign-out menu
+  never opens in the e2e's conditions (its button times out after the
+  admin-name click). The admin e2e suite fails 20/33 on this one
+  defect (18 CSP console-errors + 2 sign-out timeouts). The storefront
+  passes under the SAME shared policy, so the mechanism is
+  admin-specific, not the policy text.
+- **Options:** (a) Drop `'strict-dynamic'` (then `'self'` allowlists the
+  chunks — weakest CSP, needs a security review); (b) allow the chunks
+  by hash (brittle across builds); (c) make Next.js propagate the nonce
+  to dynamic scripts (the framework's intended path — needs
+  investigation into why it works for the storefront and not the
+  admin); (d) accept the violations (loading skeletons stay broken in
+  the admin).
+- **Safest temporary behavior:** Nothing changes — the admin works
+  (pages render; the violations are console errors and missing loading
+  states, not failed navigations), and the storefront is unaffected.
+- **Work that continues:** Everything except the admin e2e suite going
+  green.
+- **Blocks:** Admin e2e green; admin loading skeletons; the sign-out
+  menu in the e2e's conditions.
+- **Evidence:** reproduced identically on the base `ae0e27f` in a scratch
+  worktree (orders queue spec + sign-out spec), so this predates the
+  frontend-architecture mission; the policy text is byte-identical to
+  the base.
+- **RESOLVED 2026-11-28 (Blocker A, branch `muse/frontend-final-blockers`,
+  no owner security decision needed — the policy text is untouched).**
+  The three `loading.tsx` files were deleted and the loading UI moved
+  into the dashboard layout as a `Suspense` boundary around `{children}`
+  with a `LoadingState` fallback (a module that already ships in the
+  shell's shared chunk, so no new script is ever loaded for it). The
+  mechanism was verified, not assumed: the dev renderer emits the
+  loading chunks' `<script>` tags through React's preinit path WITHOUT
+  the request nonce, and neither a static import of the boundaries into
+  the shell's client graph nor rendering them there moves the tags into
+  the nonce-bearing script set (both tried and measured; in the
+  production build the hoist DID put them in the entry chunks, but the
+  e2e suite runs in dev, where the tags stayed nonce-less).
+  `__webpack_nonce__` was refuted too: Next 16 builds and serves with
+  Turbopack, whose browser runtime has no nonce hook (zero occurrences
+  of "nonce" in the served runtime chunk; its loader sets only `src`).
+  Admin e2e after the fix: main 32 passed / 1 failed, unreachable 4
+  passed / 0 failed. The 1 remaining main failure
+  (`admin-session-renewal.spec.ts:170`, dead refresh cookie not cleared)
+  is PRE-EXISTING — it fails identically on the baseline (verified by a
+  full baseline re-run, 15/18, where its body error is the same
+  `toBeFalsy` failure) — and is a separate session-renewal defect, not
+  a CSP effect.
+- **Update — `:170` FIXED 2026-11-28 (final phase, `050b5f1`).** The
+  "pre-existing defect" reading was wrong: the failure was a **test race**,
+  not a product defect. The spec read the cookie jar immediately after
+  `goto('/orders')`, but the deletion happens in the renewal route, which
+  the browser reaches only after the client-side redirect (the dashboard
+  shell streams first through the `Suspense` boundary from Blocker A), so
+  the assertion raced the redirect. Proven by direct probe: the renewal
+  route returns 303 to `/admin/login` with proper `Max-Age=0` deletions
+  for both session cookies. The clearing code path is byte-identical to
+  the base (only the `cache()` wrap in `identity.ts` differs). Fix: await
+  the login URL before the cookie assertion, as the sibling test already
+  does; the assertion is unchanged. Admin E2E main after the fix: **33
+  passed / 0 failed**. Full investigation:
+  `MUSE_FRONTEND_FINAL_VERIFICATION.md` §3.
+- Two adjacent pre-existing findings, found while verifying and NOT fixed
+  here: (1) the proxy never runs for the basePath root, so `GET /admin`
+  is served with NO `Content-Security-Policy` header and no
+  navigation-guard redirect (unauthenticated `curl /admin` returns 200;
+  every other dashboard route carries the header) — re-measured in the
+  final phase (dev and production builds) and recorded as the open item
+  in `MUSE_FRONTEND_SECURITY_DECISIONS.md`; (2) the `__webpack_nonce__` /
+  hoist dead-ends above, for the record.

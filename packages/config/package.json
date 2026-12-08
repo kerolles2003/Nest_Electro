@@ -3,11 +3,11 @@
   "version": "0.0.1",
   "private": true,
   "exports": {
-    "./tailwind": "./src/tailwind.preset.ts",
     "./env": "./src/env.ts",
-    "./constants": "./src/constants.ts"
+    "./constants": "./src/constants.ts",
+    "./csp": "./src/content-security-policy.ts"
   },
-  "devDependencies": {
-    "tailwindcss": "^3.4.0"
+  "scripts": {
+    "type-check": "tsc --noEmit"
   }
 }

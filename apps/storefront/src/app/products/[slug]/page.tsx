@@ -1,9 +1,11 @@
 import { serializeJsonLd } from '@/lib/safe-content';
+import { cache } from 'react';
 import { headers } from 'next/headers';
 import * as api from "@/lib/api/endpoints"
 import { ApiError } from "@/lib/api/errors"
 import { imageUrl } from "@/lib/images"
 import { toProductCard } from "@/lib/api/view-model"
+import { toMajor } from '@nest/types';
 import { notFound } from "next/navigation"
 import { Metadata } from "next"
 import { Star, Check, X, Heart } from "lucide-react"
@@ -16,7 +18,6 @@ import { generateProductJsonLd, generateBreadcrumbJsonLd } from "@/lib/json-ld"
 import { SITE_URL } from "@nest/config/constants"
 import type { ProductDetail } from "@/lib/api/types"
 
-export const dynamic = "force-dynamic"
 
 /**
  * One product, on the API.
@@ -47,43 +48,21 @@ export const dynamic = "force-dynamic"
  */
 
 /**
- * The number only. The currency is rendered separately, smaller, beside it.
+ * The server's `formatted` string, rendered as-is.
  *
- * ## It printed the currency twice
- *
- * This used to return `EGP 280`, and every call site then appended its own
- * `EGP` — so the most important line on the product page read **"EGP 280 EGP"**,
- * and the struck-through original read "EGP 325 EGP". Returning digits matches
- * `packages/ui/src/product-card.tsx`, which is where the same price appears on
- * the way to this page.
- *
- * ## And it rounded the piastres away
- *
- * It was also `Math.round`, so a product priced at 14999 piastres — 149.99 EGP,
- * the commonest shape a price takes — was shown as **150 EGP**, a pound more
- * than the customer would be charged. The cart, the checkout quote and the
- * order confirmation all use the server's `Money.formatted` and would each have
- * said 149.99, so the product page was the one screen disagreeing with the rest
- * of the system about the price of the thing being sold.
- *
- * Fractions appear only when there are any: whole-pound prices, which most of
- * this catalogue uses, still render as `280` and not `280.00`.
- *
- * ## What this still is not
- *
- * `MONEY-MODEL.md` says the server produces `formatted` precisely so no client
- * re-derives a price, and this is still a client re-deriving one — the view
- * model divides `pricing.basePrice.amount` by 100 and throws the formatted
- * string away. The number is now right; the layering is not. Using `formatted`
- * means giving up the design where the amount is large and the currency small
- * beside it, which is a design decision and not this pass's to take.
+ * This used to be `formatMoneyMajor` of the divided amount — a client
+ * re-deriving a display string the server had already produced, which is
+ * exactly what MONEY-MODEL.md forbids, and the reason this page said
+ * "380 EGP" while the cart said "380.00 EGP" for the same product. The
+ * adapter now carries `basePriceFormatted` / `salePriceFormatted` through
+ * from `pricing.*.formatted`, and the visible block renders them; the
+ * divided numbers stay only because the JSON-LD needs schema.org `price`
+ * as a number. The trade-off the old comment flagged is real and was
+ * taken deliberately: the amount and the currency are one string now, so
+ * the "EGP" is no longer set smaller beside a large amount — parsing
+ * `formatted` apart to keep that design would reintroduce the violation.
+ * Visible consequence: prices render as "380.00 EGP", matching the cart.
  */
-function formatPrice(price: number) {
-  return price.toLocaleString('en-EG', {
-    minimumFractionDigits: Number.isInteger(price) ? 0 : 2,
-    maximumFractionDigits: 2,
-  })
-}
 
 /**
  * The product, or `null` when the API says there is no such slug.
@@ -92,15 +71,20 @@ function formatPrice(price: number) {
  * API renders an error rather than a convincing "this product does not exist".
  * Inactive and soft-deleted products answer 404 too — identical to a slug that
  * never existed, so an id can never become an existence oracle.
+ *
+ * Wrapped in React `cache()`: `generateMetadata` and the page both resolve the
+ * same slug in the same render pass, and without dedup that is 2×
+ * `GET /products/:slug` per view. The cache is per-request, so a later
+ * navigation re-fetches.
  */
-async function findProduct(slug: string): Promise<ProductDetail | null> {
+const findProduct = cache(async (slug: string): Promise<ProductDetail | null> => {
   try {
     return (await api.getProduct(slug)).data
   } catch (error) {
     if (error instanceof ApiError && error.code === 'PRODUCT_NOT_FOUND') return null
     throw error
   }
-}
+})
 
 export async function generateMetadata(
   props: { params: Promise<{ slug: string }> }
@@ -190,8 +174,39 @@ export default async function ProductDetailPage(props: { params: Promise<{ slug:
       height: image.height,
     })),
 
-    basePrice: detail.pricing.basePrice.amount / 100,
-    salePrice: detail.pricing.salePrice === null ? null : detail.pricing.salePrice.amount / 100,
+    // Minor units → major units through the shared `toMajor`, the one
+    // conversion place (SF-F-07) — the page used to divide inline, and the
+    // discount percentage was computed in the JSX from those divided
+    // numbers. The percentage is a ratio of MINOR amounts here, so it is
+    // exact regardless of display rounding; `null` when there is no sale.
+    basePrice: toMajor(detail.pricing.basePrice.amount),
+    salePrice: detail.pricing.salePrice === null ? null : toMajor(detail.pricing.salePrice.amount),
+    discountPercent:
+      detail.pricing.salePrice !== null &&
+      detail.pricing.basePrice.amount > 0 &&
+      detail.pricing.salePrice.amount < detail.pricing.basePrice.amount
+        ? Math.round(
+            ((detail.pricing.basePrice.amount - detail.pricing.salePrice.amount) /
+              detail.pricing.basePrice.amount) *
+              100,
+          )
+        : null,
+    /*
+     * The display strings, straight from the server — NOT re-derived.
+     *
+     * `basePrice`/`salePrice` above are numbers because the JSON-LD this
+     * page emits needs schema.org `price` as a number. But the VISIBLE price
+     * used to be `formatMoneyMajor` of those numbers, which threw the
+     * server's `formatted` away and re-derived a display string — the exact
+     * layering violation MONEY-MODEL.md forbids, and the reason the product
+     * page said "380 EGP" while the cart said "380.00 EGP" for the same
+     * product. The visible block now renders `formatted` (which already
+     * carries the currency), so page, cart and checkout agree by
+     * construction. Visible change: prices gain the ".00" the cart
+     * already showed.
+     */
+    basePriceFormatted: detail.pricing.basePrice.formatted,
+    salePriceFormatted: detail.pricing.salePrice === null ? null : detail.pricing.salePrice.formatted,
     stockOnHand: detail.stockOnHand,
     availableStock: detail.stockOnHand,
     // Not divided — see the note in `lib/api/view-model.ts`. The API's
@@ -238,8 +253,17 @@ export default async function ProductDetailPage(props: { params: Promise<{ slug:
 
   return (
     <div className="container-nest py-6">
-      <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
-      <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbJsonLd) }} />
+      {/*
+       * `suppressHydrationWarning`: the browser hides a script's `nonce`
+       * content attribute from the DOM once parsed (anti-exfiltration),
+       * so React's hydration diff sees the DOM element WITHOUT the nonce
+       * the flight payload carries. The content is static server-generated
+       * JSON; CSP enforcement uses the parsed nonce, not React's virtual
+       * DOM. Same mechanism as the (now removed) theme init script — see
+       * the F-SF-11 log entry.
+       */}
+      <script nonce={nonce} suppressHydrationWarning type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
+      <script nonce={nonce} suppressHydrationWarning type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbJsonLd) }} />
 
       {/* Breadcrumb */}
       {/*
@@ -273,9 +297,9 @@ export default async function ProductDetailPage(props: { params: Promise<{ slug:
           <div className="aspect-[4/5] bg-card rounded-3xl flex items-center justify-center p-8 border border-border/50 relative overflow-hidden group shadow-sm">
             {/* Badges inside Image */}
             <div className="absolute left-5 top-5 z-10 flex flex-col gap-2">
-              {product.salePrice && product.basePrice > product.salePrice && (
+              {product.discountPercent !== null && (
                 <div className="bg-danger text-white text-[12px] font-black px-2.5 py-1 rounded-sm shadow-sm flex items-center gap-1 tracking-wide">
-                  -{Math.round(((product.basePrice - product.salePrice) / product.basePrice) * 100)}%
+                  -{product.discountPercent}%
                 </div>
               )}
               {hasStock ? (
@@ -365,15 +389,15 @@ export default async function ProductDetailPage(props: { params: Promise<{ slug:
             {product.salePrice ? (
               <div className="flex items-end gap-3 flex-wrap">
                 <span className="text-4xl lg:text-5xl font-black text-primary leading-none tracking-tight">
-                  {formatPrice(product.salePrice)} <span className="text-xl font-bold">EGP</span>
+                  {product.salePriceFormatted}
                 </span>
                 <span className="text-lg font-medium text-foreground-subtle line-through leading-relaxed mb-1">
-                  {formatPrice(product.basePrice)} EGP
+                  {product.basePriceFormatted}
                 </span>
               </div>
             ) : (
               <span className="text-4xl lg:text-5xl font-black text-foreground leading-none tracking-tight">
-                {formatPrice(product.basePrice)} <span className="text-xl font-bold">EGP</span>
+                {product.basePriceFormatted}
               </span>
             )}
             

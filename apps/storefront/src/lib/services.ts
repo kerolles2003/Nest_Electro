@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { cache } from 'react';
 import { createClient } from './supabase';
 import { ProductService } from '@nest/services';
@@ -30,22 +32,12 @@ export async function getServices() {
   };
 }
 
-// Cached lookups to prevent duplicate queries between generateMetadata and page components
-export const getCachedCategoryBySlug = cache(async (slug: string) => {
-  const { productService } = await getServices();
-  return productService.getCategoryBySlug(slug);
-});
-
-export const getCachedBrandBySlug = cache(async (slug: string) => {
-  const { productService } = await getServices();
-  return productService.getBrandBySlug(slug);
-});
-
-export const getCachedProductBySlug = cache(async (slug: string) => {
-  const { productService } = await getServices();
-  return productService.getProductPage(slug);
-});
-
+// Cached lookup to prevent duplicate queries between generateMetadata and page components.
+// (The category/brand/product wrappers that used to sit here were deleted
+// under F-SF-03: the catalogue pages moved to the NestJS API in F-SF-02 and
+// nothing called them any more. The blog wrapper stays — the blog is still
+// Supabase-backed, and blog/[slug] calls it from both generateMetadata and
+// the page.)
 export const getCachedBlogPostBySlug = cache(async (slug: string) => {
   const { blogService } = await getServices();
   return blogService.getPostBySlug(slug);

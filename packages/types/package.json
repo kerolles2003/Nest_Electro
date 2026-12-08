@@ -5,7 +5,16 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "scripts": {
+    "type-check": "tsc --noEmit",
+    "test": "jest"
+  },
   "dependencies": {
     "zod": "^3.23.0"
+  },
+  "devDependencies": {
+    "@jest/globals": "30.5.0",
+    "jest": "30.5.0",
+    "ts-jest": "29.4.12"
   }
 }

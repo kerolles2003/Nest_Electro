@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "type-check": "tsc --noEmit",
+    "test": "jest",
     "lint": "eslint",
     "test:e2e": "playwright test"
   },
@@ -16,18 +17,17 @@
     "@nest/services": "workspace:*",
     "@nest/types": "workspace:*",
     "@nest/ui": "workspace:*",
-    "@supabase/ssr": "^0.5.1",
-    "@supabase/supabase-js": "^2.45.4",
+    "@supabase/ssr": "^0.7.0",
     "lucide-react": "^0.453.0",
     "next": "16.2.4",
     "nuqs": "^2.0.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "server-only": "^0.0.1",
-    "zod": "^3.23.0",
     "zustand": "^5.0.0"
   },
   "devDependencies": {
+    "@jest/globals": "30.5.0",
     "@playwright/test": "^1.62.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
@@ -35,7 +35,9 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.2.4",
+    "jest": "30.5.0",
     "tailwindcss": "^4",
+    "ts-jest": "29.4.12",
     "typescript": "^5"
   }
 }

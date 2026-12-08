@@ -1,17 +1,7 @@
-'use client';
-
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { Package, User, MapPin, LogOut, ChevronRight, ShieldCheck } from 'lucide-react';
+import { LogOut, ShieldCheck, User } from 'lucide-react';
 import { logoutAction } from '@/actions/api-auth.actions';
-import { useViewer } from '@/components/providers/SiteProviders';
-import { ROUTES } from '@nest/config/constants';
-
-const navItems = [
-  { href: ROUTES.account.orders, label: 'Orders', icon: Package },
-  { href: ROUTES.account.profile, label: 'Profile', icon: User },
-  { href: ROUTES.account.addresses, label: 'Addresses', icon: MapPin },
-];
+import { AccountNav } from '@/components/account/AccountNav';
+import { readViewer } from '@/lib/api/viewer';
 
 /**
  * The account area's chrome.
@@ -23,20 +13,15 @@ const navItems = [
  * sidebar. A third authorization check here would be a third place for the rule
  * to be written slightly differently.
  *
- * The customer's name and initials come from the viewer context — resolved once
- * on the server per request — rather than from a browser-side Supabase session
- * plus a profile query, which is what used to make this whole area flicker.
+ * The customer's name and initials come from `readViewer()` — resolved once
+ * on the server per request (React `cache()`, so this is the same call the
+ * root layout already made, not a second round-trip) — rather than from a
+ * browser-side session plus a profile query, which is what used to make this
+ * whole area flicker. Only the navigation itself is a client island
+ * (`AccountNav`): which link is active depends on the pathname.
  */
-export default function AccountLayout({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
-  const user = useViewer();
-
-  const isActive = (href: string) => {
-    if (href === ROUTES.account.orders) {
-      return pathname === href || pathname.startsWith(ROUTES.account.orders + '/');
-    }
-    return pathname.startsWith(href);
-  };
+export default async function AccountLayout({ children }: { children: React.ReactNode }) {
+  const user = await readViewer();
 
   /*
    * The fallbacks are for the instant between a session ending and the proxy
@@ -51,25 +36,7 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
     <div className="container-marketplace py-10">
       <div className="flex flex-col lg:flex-row gap-8">
         {/* Mobile Navigation */}
-        <nav className="lg:hidden flex gap-2 border-b border-[var(--color-border)] overflow-x-auto pb-2 scrollbar-none">
-          {navItems.map((item) => {
-            const active = isActive(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center gap-2 px-5 py-3 text-[13px] font-black uppercase tracking-widest whitespace-nowrap border-b-2 transition-all ${
-                  active
-                    ? 'border-primary text-primary bg-primary/5'
-                    : 'border-transparent text-foreground-muted hover:text-foreground'
-                }`}
-              >
-                <item.icon className="w-4 h-4" />
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
+        <AccountNav variant="mobile" />
 
         {/* Desktop Sidebar */}
         <aside className="hidden lg:block w-72 shrink-0">
@@ -79,7 +46,7 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
               <div className="absolute top-0 right-0 p-4 opacity-[0.03] pointer-events-none rotate-12">
                 <User className="w-24 h-24 text-foreground" strokeWidth={1} />
               </div>
-              
+
               <div className="flex items-center gap-4 relative z-10">
                 <div className="w-14 h-14 rounded-sm bg-primary text-white flex items-center justify-center text-xl font-black shrink-0 shadow-lg shadow-primary/20 ring-4 ring-primary/10">
                   {initials}
@@ -99,28 +66,7 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
             </div>
 
             {/* Navigation Links */}
-            <nav className="p-3">
-              {navItems.map((item) => {
-                const active = isActive(item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`flex items-center justify-between px-5 py-3.5 rounded-sm text-[12px] font-black uppercase tracking-[0.15em] transition-all group ${
-                      active
-                        ? 'bg-primary text-white shadow-md shadow-primary/10 translate-x-1'
-                        : 'text-foreground-muted hover:bg-surface hover:text-foreground'
-                    }`}
-                  >
-                    <div className="flex items-center gap-4">
-                      <item.icon className={`w-4 h-4 transition-transform ${active ? 'scale-110' : 'group-hover:scale-110'}`} strokeWidth={active ? 2.5 : 2} />
-                      {item.label}
-                    </div>
-                    {active && <ChevronRight className="w-4 h-4 opacity-50" />}
-                  </Link>
-                );
-              })}
-            </nav>
+            <AccountNav variant="desktop" />
 
             {/* Logout Section */}
             <div className="p-3 border-t border-[var(--color-border)] bg-surface/10">
@@ -177,4 +123,3 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
     </div>
   );
 }
-

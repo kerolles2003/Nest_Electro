@@ -44,6 +44,13 @@ const ROUTES = [
   '/forgot-password',
   '/wishlist',
   '/contact',
+  /*
+   * `/blog` (Blocker B): the route used to 500 when Supabase was
+   * unconfigured, so it never reached these invariants at all. It now
+   * renders the honest unavailable state with its own <h1>, and belongs
+   * in the list like any other customer route.
+   */
+  '/blog',
 ];
 
 const PHONE = { width: 360, height: 780 };
@@ -205,7 +212,12 @@ test.describe('the shared component library is styled', () => {
      * proving anything — hence three, from three different files.
      */
     const uiOnly = [
-      String.raw`.bg-\[\#E14A5C\]`, // product-card.tsx — the sale badge
+      // The sale badge used to be `bg-[#E14A5C]`; the primary deepened to
+      // #cf3549 on 2026-11-22 and the badge is `text-primary` now, so that
+      // entry stopped matching anything (stale premise — the class exists
+      // nowhere in the package). Replaced with the dropdown menu's content
+      // width, same proof shape.
+      String.raw`.min-w-\[8rem\]`, // dropdown-menu.tsx — the menu content
       String.raw`.min-h-\[38px\]`, // product-card.tsx — two lines of title
       String.raw`.z-\[9999\]`, // toast.tsx — above everything
     ];

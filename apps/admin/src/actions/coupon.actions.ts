@@ -6,6 +6,7 @@ import { logAdminAction } from '@/lib/audit/log-action'
 import { logger } from '@/lib/logger'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
+import { strictFormNumber } from '@/lib/api/number-input'
 
 const couponSchema = z.object({
   code: z.string().min(1, 'Code is required').max(50),
@@ -26,7 +27,7 @@ export async function createCouponAction(formData: FormData) {
   const raw = {
     code: (formData.get('code') as string)?.trim().toUpperCase(),
     type: formData.get('type') as string,
-    value: parseFloat(formData.get('value') as string) || 0,
+    value: strictFormNumber(formData, 'value'),
     min_order: formData.get('min_order') ? parseFloat(formData.get('min_order') as string) : null,
     max_discount: formData.get('max_discount') ? parseFloat(formData.get('max_discount') as string) : null,
     usage_limit: formData.get('usage_limit') ? parseInt(formData.get('usage_limit') as string, 10) : null,
@@ -38,18 +39,34 @@ export async function createCouponAction(formData: FormData) {
   const parsed = couponSchema.safeParse(raw)
   if (!parsed.success) {
     const messages = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join(', ')
-    return { success: false, error: messages }
+    return { ok: false, error: messages }
   }
 
   try {
-    const { data, error } = await (supabase as any)
+    // The generated `Insert` type declares optional columns as
+    // `T | null` without `| undefined`, and this app compiles with
+    // `exactOptionalPropertyTypes` — so an absent optional must be
+    // OMITTED, not sent as explicit `undefined` (which is also what the
+    // old `(supabase as any)` cast was hiding).
+    const { data, error } = await supabase
       .from('coupons')
-      .insert({ ...parsed.data, used_count: 0 })
+      .insert({
+        code: parsed.data.code,
+        type: parsed.data.type,
+        value: parsed.data.value,
+        is_active: parsed.data.is_active,
+        used_count: 0,
+        ...(parsed.data.min_order !== undefined ? { min_order: parsed.data.min_order } : {}),
+        ...(parsed.data.max_discount !== undefined ? { max_discount: parsed.data.max_discount } : {}),
+        ...(parsed.data.usage_limit !== undefined ? { usage_limit: parsed.data.usage_limit } : {}),
+        ...(parsed.data.starts_at !== undefined ? { starts_at: parsed.data.starts_at } : {}),
+        ...(parsed.data.expires_at !== undefined ? { expires_at: parsed.data.expires_at } : {}),
+      })
       .select('id')
       .single()
 
     if (error || !data) {
-      return { success: false, error: error?.message ?? 'Failed to create coupon' }
+      return { ok: false, error: error?.message ?? 'Failed to create coupon' }
     }
 
     await logAdminAction({
@@ -60,12 +77,12 @@ export async function createCouponAction(formData: FormData) {
       changes: parsed.data,
     })
 
-    revalidatePath('/admin/coupons')
+    revalidatePath('/coupons')
     logger.info(`Coupon created: id=${data.id} code=${parsed.data.code} by=${admin.id}`)
-    return { success: true, couponId: data.id }
+    return { ok: true, couponId: data.id }
   } catch (e) {
     logger.error('createCouponAction failed', e)
-    return { success: false, error: 'Internal server error' }
+    return { ok: false, error: 'Internal server error' }
   }
 }
 
@@ -74,12 +91,12 @@ export async function updateCouponAction(formData: FormData) {
   const supabase = await createClient()
 
   const id = formData.get('id') as string
-  if (!id) return { success: false, error: 'Coupon ID is required' }
+  if (!id) return { ok: false, error: 'Coupon ID is required' }
 
   const raw = {
     code: (formData.get('code') as string)?.trim().toUpperCase(),
     type: formData.get('type') as string,
-    value: parseFloat(formData.get('value') as string) || 0,
+    value: strictFormNumber(formData, 'value'),
     min_order: formData.get('min_order') ? parseFloat(formData.get('min_order') as string) : null,
     max_discount: formData.get('max_discount') ? parseFloat(formData.get('max_discount') as string) : null,
     usage_limit: formData.get('usage_limit') ? parseInt(formData.get('usage_limit') as string, 10) : null,
@@ -91,17 +108,29 @@ export async function updateCouponAction(formData: FormData) {
   const parsed = couponSchema.safeParse(raw)
   if (!parsed.success) {
     const messages = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join(', ')
-    return { success: false, error: messages }
+    return { ok: false, error: messages }
   }
 
   try {
-    const { error } = await (supabase as any)
+    // Same `exactOptionalPropertyTypes` rule as the insert above: omit
+    // absent optionals instead of sending explicit `undefined`.
+    const { error } = await supabase
       .from('coupons')
-      .update(parsed.data)
+      .update({
+        code: parsed.data.code,
+        type: parsed.data.type,
+        value: parsed.data.value,
+        is_active: parsed.data.is_active,
+        ...(parsed.data.min_order !== undefined ? { min_order: parsed.data.min_order } : {}),
+        ...(parsed.data.max_discount !== undefined ? { max_discount: parsed.data.max_discount } : {}),
+        ...(parsed.data.usage_limit !== undefined ? { usage_limit: parsed.data.usage_limit } : {}),
+        ...(parsed.data.starts_at !== undefined ? { starts_at: parsed.data.starts_at } : {}),
+        ...(parsed.data.expires_at !== undefined ? { expires_at: parsed.data.expires_at } : {}),
+      })
       .eq('id', id)
 
     if (error) {
-      return { success: false, error: error.message }
+      return { ok: false, error: error.message }
     }
 
     await logAdminAction({
@@ -112,12 +141,12 @@ export async function updateCouponAction(formData: FormData) {
       changes: parsed.data,
     })
 
-    revalidatePath('/admin/coupons')
+    revalidatePath('/coupons')
     logger.info(`Coupon updated: id=${id} by=${admin.id}`)
-    return { success: true }
+    return { ok: true }
   } catch (e) {
     logger.error('updateCouponAction failed', e)
-    return { success: false, error: 'Internal server error' }
+    return { ok: false, error: 'Internal server error' }
   }
 }
 
@@ -126,13 +155,13 @@ export async function toggleCouponActiveAction(id: string, isActive: boolean) {
   const supabase = await createClient()
 
   try {
-    const { error } = await (supabase as any)
+    const { error } = await supabase
       .from('coupons')
       .update({ is_active: isActive })
       .eq('id', id)
 
     if (error) {
-      return { success: false, error: error.message }
+      return { ok: false, error: error.message }
     }
 
     await logAdminAction({
@@ -142,12 +171,12 @@ export async function toggleCouponActiveAction(id: string, isActive: boolean) {
       entityId: id,
     })
 
-    revalidatePath('/admin/coupons')
+    revalidatePath('/coupons')
     logger.info(`Coupon ${isActive ? 'activated' : 'deactivated'}: id=${id} by=${admin.id}`)
-    return { success: true }
+    return { ok: true }
   } catch (e) {
     logger.error('toggleCouponActiveAction failed', e)
-    return { success: false, error: 'Internal server error' }
+    return { ok: false, error: 'Internal server error' }
   }
 }
 
@@ -156,13 +185,13 @@ export async function deleteCouponAction(id: string) {
   const supabase = await createClient()
 
   try {
-    const { error } = await (supabase as any)
+    const { error } = await supabase
       .from('coupons')
       .delete()
       .eq('id', id)
 
     if (error) {
-      return { success: false, error: error.message }
+      return { ok: false, error: error.message }
     }
 
     await logAdminAction({
@@ -172,11 +201,11 @@ export async function deleteCouponAction(id: string) {
       entityId: id,
     })
 
-    revalidatePath('/admin/coupons')
+    revalidatePath('/coupons')
     logger.info(`Coupon deleted: id=${id} by=${admin.id}`)
-    return { success: true }
+    return { ok: true }
   } catch (e) {
     logger.error('deleteCouponAction failed', e)
-    return { success: false, error: 'Internal server error' }
+    return { ok: false, error: 'Internal server error' }
   }
 }

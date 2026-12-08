@@ -28,6 +28,12 @@ import {
 export function AdminHeader({ identity }: { identity: AdminIdentity | null }) {
   const pathname = usePathname().replace(/^\/admin(?=\/|$)/, "") || "/";
   const segments = pathname.split("/").filter(Boolean);
+  // `segments[0]` is `string | undefined` under `noUncheckedIndexedAccess`,
+  // and the branch below used to test `segments.length === 0` while reading
+  // `segments[0]` in the other branch — the length test does not narrow the
+  // index. Testing the element itself is the same condition (`filter(Boolean)`
+  // means a non-empty array always has a defined first element).
+  const firstSegment = segments[0];
   const router = useRouter();
   const search = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -45,12 +51,12 @@ export function AdminHeader({ identity }: { identity: AdminIdentity | null }) {
       <nav aria-label="Breadcrumb" className="admin-breadcrumb">
         <Link href="/">Workspace</Link>
         <ChevronRight size={12} aria-hidden="true" />
-        {segments.length === 0 ? (
+        {firstSegment === undefined ? (
           <span>Overview</span>
         ) : (
           <>
-            <Link href={`/${segments[0]}`} className="capitalize">
-              {segments[0].replace(/-/g, " ")}
+            <Link href={`/${firstSegment}`} className="capitalize">
+              {firstSegment.replace(/-/g, " ")}
             </Link>
             {segments.length > 1 && (
               <>

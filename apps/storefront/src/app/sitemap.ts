@@ -34,6 +34,9 @@ export const dynamic = "force-dynamic";
 /** The API's maximum. Larger is a 400, not a bigger page. */
 const PAGE_SIZE = 100;
 
+/** Concurrent sitemap page fetches per batch — bounded so a large catalogue does not fan out to 100 simultaneous requests. */
+const BATCH_SIZE = 5;
+
 /**
  * Stop here. Not a guess about catalogue size — a guard against this route
  * becoming a slow full-table scan the day the real catalogue lands.
@@ -86,15 +89,24 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
 /** Every product slug, one page at a time, bounded. */
 async function allProducts(): Promise<{ slug: string }[]> {
-  const slugs: { slug: string }[] = [];
+  // Page 1 first: its `meta.totalPages` tells us how many pages exist, so
+  // the remaining pages can be fetched in concurrent batches instead of one
+  // sequential round-trip per page (100 products per page, up to 10,000).
+  const first = await api.listProducts({ page: 1, limit: PAGE_SIZE, sort: 'newest' });
+  const slugs: { slug: string }[] = first.data.map((product) => ({ slug: product.slug }));
 
-  for (let page = 1; slugs.length < MAX_PRODUCTS; page += 1) {
-    const result = await api.listProducts({ page, limit: PAGE_SIZE, sort: 'newest' });
-
-    slugs.push(...result.data.map((product) => ({ slug: product.slug })));
-
-    if (!result.meta.hasNext) break;
+  const totalPages = Math.min(first.meta.totalPages, Math.ceil(MAX_PRODUCTS / PAGE_SIZE));
+  for (let start = 2; start <= totalPages; start += BATCH_SIZE) {
+    const batch = await Promise.all(
+      Array.from({ length: Math.min(BATCH_SIZE, totalPages - start + 1) }, (_, i) =>
+        api.listProducts({ page: start + i, limit: PAGE_SIZE, sort: 'newest' }),
+      ),
+    );
+    for (const result of batch) {
+      slugs.push(...result.data.map((product) => ({ slug: product.slug })));
+    }
+    if (slugs.length >= MAX_PRODUCTS) break;
   }
 
-  return slugs;
+  return slugs.slice(0, MAX_PRODUCTS);
 }

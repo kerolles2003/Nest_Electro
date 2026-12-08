@@ -91,7 +91,11 @@ async function send(
     response = await fetch(`${baseUrl()}${path}`, {
       method: options.method ?? 'GET',
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      // `body` is spread conditionally: `RequestInit.body` is
+      // `BodyInit | null`, and under `exactOptionalPropertyTypes` an
+      // explicit `body: undefined` does not satisfy it. Omitting the key
+      // is the same request as passing `undefined`.
+      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
       /*
        * NEVER cached, and there is deliberately no option to.
        *
@@ -110,7 +114,9 @@ async function send(
     throw toNetworkError(cause);
   }
 
-  // 204 and empty bodies are legitimate; asking for JSON would throw.
+  // An empty body is passed through as `null` — asking for JSON would throw.
+  // The envelope check rejects it with a typed error: no endpoint returns
+  // an empty 2xx (verified against the served OpenAPI document).
   const text = await response.text();
   const body: unknown = text.length === 0 ? null : safeJson(text);
 
@@ -122,8 +128,48 @@ function safeJson(text: string): unknown {
     return JSON.parse(text);
   } catch {
     // A non-JSON body from a non-application layer (proxy, gateway HTML).
-    // `toApiError` turns this into an honest server failure.
-    return null;
+    // `undefined` — deliberately distinct from the `null` an empty body
+    // produces — so the envelope check below can tell "no body" apart from
+    // "a body that is not JSON". `toApiError` turns this into an honest
+    // server failure on the error path.
+    return undefined;
+  }
+}
+
+/**
+ * Minimal runtime validation of the success envelope (F-AD-03).
+ *
+ * The contract (`docs/architecture/API-CONTRACT.md` §3) is that every 2xx
+ * is `{ data: … }`. Verified against the served OpenAPI document (74 paths,
+ * zero 204 responses, 2026-11-28): no endpoint returns a 204 or a bare body,
+ * so an empty body (`null`) is malformed, not a void endpoint. The earlier
+ * null-body pass-through was removed with that finding — it let a malformed
+ * empty 200 through as `null as T`, which crashed the next `.data` read
+ * instead of failing here with a typed error naming the path. (The void
+ * endpoint the pass-through was written for, media destroy, no longer has a
+ * call site in this console.)
+ *
+ * `undefined` is a non-empty body that is not JSON (e.g. a proxy HTML page);
+ * an array, a primitive, or an object without `data` is likewise malformed.
+ *
+ * Deliberately envelope-only, not per-endpoint schemas: one check in the
+ * choke point covers every call. Per-endpoint `data` schemas remain a
+ * follow-up.
+ */
+function assertSuccessEnvelope(body: unknown, status: number, path: string): void {
+  if (
+    body === null ||
+    body === undefined ||
+    typeof body !== 'object' ||
+    Array.isArray(body) ||
+    !('data' in body)
+  ) {
+    throw new ApiError(
+      'server',
+      status,
+      'INTERNAL_ERROR',
+      `Malformed API response for ${path}: expected a { data } envelope.`,
+    );
   }
 }
 
@@ -174,6 +220,8 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
 
   if (result.status >= 400) throw toApiError(result.status, result.body);
 
+  assertSuccessEnvelope(result.body, result.status, path);
+
   return result.body as T;
 }
 
@@ -222,6 +270,8 @@ export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
   const body: unknown = text.length === 0 ? null : safeJson(text);
 
   if (response.status >= 400) throw toApiError(response.status, body);
+
+  assertSuccessEnvelope(body, response.status, path);
 
   return body as T;
 }

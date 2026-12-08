@@ -62,7 +62,7 @@ const nextConfig: NextConfig = {
    */
   allowedDevOrigins: [process.env['DEV_ORIGIN_HOST'] ?? '127.0.0.1'],
 
-  transpilePackages: ['@nest/types', '@nest/config', '@nest/repositories', '@nest/providers', '@nest/services', '@nest/ui'],
+  transpilePackages: ['@nest/types', '@nest/config', '@nest/repositories', '@nest/ui'],
   basePath: BASE_PATH,
   images: {
     /*

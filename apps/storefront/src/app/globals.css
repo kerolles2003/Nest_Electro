@@ -584,8 +584,11 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
+  /* 2.75rem = 44px: DESIGN.md §8 requires 44x44 for every interactive
+   * element (the toggle measured 40x40 and failed the e2e thumb-target
+   * test). Only ThemeToggle uses this class. */
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: 0.75rem;
   color: var(--color-foreground-muted);
   transition: background-color 150ms, color 150ms, transform 150ms;

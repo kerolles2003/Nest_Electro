@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@nest/ui';
 import { StatusBadge } from '@/components/ui/status-badge';
+import { PaymentVerificationPanel } from './PaymentVerificationPanel';
 import {
   Package, CreditCard, Clock, MapPin, Phone, User, Printer, AlertCircle, Loader2, Route,
   StickyNote, Truck, CheckCircle2, RotateCcw, XCircle, Ban,
@@ -15,11 +16,9 @@ import {
   confirmOrderAction,
   deliverOrderAction,
   failDeliveryAction,
-  rejectPaymentAction,
   retryShipmentAction,
   returnOrderAction,
   shipOrderAction,
-  verifyPaymentAction,
   type OrderActionResult,
 } from '@/actions/admin-order.actions';
 import type { AdminOrder, AdminOrderTransition, OrderStatus } from '@/lib/api/types';
@@ -65,7 +64,7 @@ interface OrderDetailProps {
    * order and cannot decide its payment. Advisory only — the API enforces
    * the rule regardless of what this component renders.
    */
-  viewerEmail?: string;
+  viewerEmail?: string | undefined;
 }
 
 /** The three lifecycle actions that need something typed before they can run. */
@@ -128,54 +127,54 @@ export default function OrderDetail({ order, viewerEmail }: OrderDetailProps) {
     setRunning(move.action);
     setRefusal(null);
 
-    let result: OrderActionResult;
+    try {
+      const result = await dispatch(move);
 
+      if (!result.ok) {
+        setRefusal(result.error ?? 'The action was refused.');
+        addToast(result.error ?? 'The action was refused.', 'error');
+        return;
+      }
+
+      addToast(`Order is now ${label(move.to).toLowerCase()}.`, 'success');
+      setNote('');
+      setReason('');
+      setCarrier('');
+      setTrackingNumber('');
+
+      // The server action revalidated both paths; this re-renders from them.
+      // Not `window.location.reload()`, which the old version used and which
+      // throws away the toast the operator was meant to read.
+      router.refresh();
+    } finally {
+      // A thrown action (network failure, expired session redirect) must not
+      // leave every button disabled until navigation.
+      setRunning(null);
+    }
+  }
+
+  async function dispatch(move: AdminOrderTransition): Promise<OrderActionResult> {
     switch (move.action) {
       case 'confirm':
-        result = await confirmOrderAction(order.id, note);
-        break;
+        return confirmOrderAction(order.id, note);
       case 'ship':
-        result = await shipOrderAction(order.id, { carrier, trackingNumber, note });
-        break;
+        return shipOrderAction(order.id, { carrier, trackingNumber, note });
       case 'deliver':
-        result = await deliverOrderAction(order.id, note);
-        break;
+        return deliverOrderAction(order.id, note);
       case 'delivery-failed':
-        result = await failDeliveryAction(order.id, reason);
-        break;
+        return failDeliveryAction(order.id, reason);
       case 'retry-shipment':
-        result = await retryShipmentAction(order.id, { carrier, trackingNumber, note });
-        break;
+        return retryShipmentAction(order.id, { carrier, trackingNumber, note });
       case 'return':
-        result = await returnOrderAction(order.id, reason);
-        break;
+        return returnOrderAction(order.id, reason);
       default:
         /*
          * An action the server advertised and this build does not implement.
          * Reported rather than ignored: silently doing nothing when a button is
          * pressed on a fulfilment console is the worst available outcome.
          */
-        result = { ok: false, error: `This console cannot perform "${move.action}" yet.` };
+        return { ok: false, error: `This console cannot perform "${move.action}" yet.` };
     }
-
-    setRunning(null);
-
-    if (!result.ok) {
-      setRefusal(result.error ?? 'The action was refused.');
-      addToast(result.error ?? 'The action was refused.', 'error');
-      return;
-    }
-
-    addToast(`Order is now ${label(move.to).toLowerCase()}.`, 'success');
-    setNote('');
-    setReason('');
-    setCarrier('');
-    setTrackingNumber('');
-
-    // The server action revalidated both paths; this re-renders from them.
-    // Not `window.location.reload()`, which the old version used and which
-    // throws away the toast the operator was meant to read.
-    router.refresh();
   }
 
   /** Whether a move has everything it needs to be attempted. */
@@ -628,124 +627,6 @@ export default function OrderDetail({ order, viewerEmail }: OrderDetailProps) {
             </div>
           </div>
         </div>
-      </div>
-    </div>
-  );
-}
-
-/**
- * Manual transfer verification (D03): the operator compares the received
- * transfer against the order total and decides. Approval requires typing
- * the received amount; the API refuses any amount that is not the total,
- * and refuses a second decision — this panel is a form, not the authority.
- */
-function PaymentVerificationPanel({
-  order,
-  onDone,
-  ownOrder,
-}: {
-  order: AdminOrder;
-  onDone: (result: OrderActionResult) => void;
-  /** True when the signed-in operator placed this order (SoD hint). */
-  ownOrder?: boolean;
-}) {
-  const [amount, setAmount] = useState((order.pricing.grandTotal.amount / 100).toFixed(2));
-  const [reason, setReason] = useState('');
-  const [busy, setBusy] = useState<'verify' | 'reject' | null>(null);
-  const payment = order.payment;
-
-  // The panel is only rendered for PENDING_VERIFICATION orders, which by
-  // construction have payment data; this guard is for the type checker
-  // and for defence in depth, not an expected path.
-  if (payment === null) return null;
-
-  async function decide(kind: 'verify' | 'reject'): Promise<void> {
-    setBusy(kind);
-    const result =
-      kind === 'verify'
-        ? await verifyPaymentAction(order.id, Number(amount))
-        : await rejectPaymentAction(order.id, reason);
-    setBusy(null);
-    onDone(result);
-  }
-
-  return (
-    <div className="rounded-xl border border-warning/30 bg-warning/5 p-4 space-y-3">
-      <p className="text-xs font-bold uppercase tracking-wider text-warning">
-        Manual transfer awaiting verification
-      </p>
-      <p className="text-sm text-muted-foreground">
-        {payment.method} transfer of{' '}
-        <strong className="text-foreground">{order.pricing.grandTotal.formatted}</strong>
-        {payment.verification?.transferSender != null && (
-          <>
-            {' '}declared from{' '}
-            <strong className="text-foreground">{payment.verification.transferSender}</strong>
-          </>
-        )}
-        {payment.verification?.submittedAt != null && (
-          <> · submitted {new Date(payment.verification.submittedAt).toLocaleString('en-GB')}</>
-        )}
-        . Check the screenshot the customer sent on WhatsApp against the actual transfer before deciding.
-      </p>
-
-      {ownOrder === true && (
-        <div
-          data-testid="sod-notice"
-          className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning flex items-start gap-2"
-        >
-          <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-          <span>
-            <span className="font-semibold">You placed this order.</span> Segregation of duties:
-            the administrator who placed an order cannot approve or reject its payment — another
-            administrator must review it. The API enforces this and audits any attempt.
-          </span>
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="block">
-          <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-            Amount actually received
-          </span>
-          <input
-            value={amount}
-            onChange={(event) => setAmount(event.target.value)}
-            inputMode="decimal"
-            className="w-40 rounded-lg border border-border bg-background px-3 py-2 text-sm"
-          />
-        </label>
-        <button
-          type="button"
-          disabled={busy !== null || ownOrder === true}
-          onClick={() => void decide('verify')}
-          className="rounded-lg bg-primary px-4 py-2 text-xs font-bold uppercase tracking-wider text-white disabled:opacity-50"
-        >
-          {busy === 'verify' ? 'Verifying…' : 'Approve — mark paid'}
-        </button>
-      </div>
-
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="block grow">
-          <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-            Rejection reason (customer sees this)
-          </span>
-          <input
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-            maxLength={500}
-            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
-            placeholder="e.g. Screenshot total does not match the order total"
-          />
-        </label>
-        <button
-          type="button"
-          disabled={busy !== null || ownOrder === true || reason.trim().length < 3}
-          onClick={() => void decide('reject')}
-          className="rounded-lg border border-destructive px-4 py-2 text-xs font-bold uppercase tracking-wider text-destructive disabled:opacity-50"
-        >
-          {busy === 'reject' ? 'Rejecting…' : 'Reject transfer'}
-        </button>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Heart, ArrowRight } from 'lucide-react';
 import { useWishlistStore } from '@/stores/wishlist-store';
 import { Button } from '@nest/ui';
@@ -10,6 +10,27 @@ import { ROUTES } from '@nest/config/constants';
 export default function WishlistPage() {
   const { items, removeItem } = useWishlistStore();
 
+  /**
+   * Whether the persisted list has been read out of `localStorage` yet.
+   *
+   * Without this the first render prices an EMPTY list: the store is created
+   * during module evaluation, which on a server-rendered page happens before
+   * there is a `localStorage` to read — so the page opened with "0 items
+   * saved" and the empty state over a real wishlist, then filled in. The
+   * server cannot render this list (there is no wishlist endpoint until
+   * Phase 8), so "loading" is the honest first paint, not a server value.
+   */
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    if (useWishlistStore.persist.hasHydrated()) {
+      setHydrated(true);
+      return;
+    }
+
+    return useWishlistStore.persist.onFinishHydration(() => setHydrated(true));
+  }, []);
+
   return (
     <div className="container mx-auto px-4 py-8 max-w-7xl">
       <div className="mb-8">
@@ -17,12 +38,14 @@ export default function WishlistPage() {
           <Heart className="w-8 h-8 text-destructive" />
           My Wishlist
         </h1>
-        <p className="text-muted-foreground mt-2">
-          {items.length} {items.length === 1 ? 'item' : 'items'} saved
+        <p className="text-muted-foreground mt-2" aria-busy={!hydrated || undefined}>
+          {!hydrated
+            ? 'Loading your wishlist…'
+            : `${items.length} ${items.length === 1 ? 'item' : 'items'} saved`}
         </p>
       </div>
 
-      {items.length === 0 ? (
+      {!hydrated ? null : items.length === 0 ? (
         <div className="text-center py-16 border rounded-xl bg-card">
           <Heart className="w-16 h-16 mx-auto text-muted-foreground/30 mb-4" />
           <h2 className="text-xl font-semibold mb-2">Your wishlist is empty</h2>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, useTransition } from 'react';
+import { memo, useRef, useState, useTransition } from 'react';
 import Image from 'next/image';
 import { useToast } from '@nest/ui';
 import {
@@ -56,7 +56,14 @@ import {
 const MAX_IMAGES = 8;
 const MAX_MB = 5;
 
-export function ProductImageManager({ product }: { product: AdminProduct }) {
+/**
+ * Memoized: the form re-renders on every keystroke, and this manager's only
+ * prop is the `product` object, whose reference does not change while typing
+ * — so without `memo` every keystroke re-rendered the image list (365 lines,
+ * up to 8 images) for nothing. Its own state (uploading, drag) lives inside
+ * and is unaffected.
+ */
+export const ProductImageManager = memo(function ProductImageManager({ product }: { product: AdminProduct }) {
   const { addToast } = useToast();
   const fileInput = useRef<HTMLInputElement>(null);
   const [isBusy, startBusy] = useTransition();
@@ -362,4 +369,4 @@ export function ProductImageManager({ product }: { product: AdminProduct }) {
       </p>
     </div>
   );
-}
+});

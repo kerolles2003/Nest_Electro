@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowRight, ShieldCheck, ShoppingBag, Trash2 } from 'lucide-react';
 import { ROUTES } from '@nest/config/constants';
 import { useCart } from '@/components/cart/CartProvider';
+import { lineNotice } from '@/components/cart/line-notice';
 import { cartLineImageUrl } from '@/lib/images';
 import { QuantitySelector } from '@/components/QuantitySelector';
 import type { CartLine } from '@/lib/api/types';
@@ -131,22 +132,6 @@ export function CartView() {
       </aside>
     </div>
   );
-}
-
-/** What the API says about a line that is not simply `OK`. */
-function lineNotice(line: CartLine): string | null {
-  switch (line.status) {
-    case 'OK':
-      return null;
-    case 'PRICE_CHANGED':
-      return `Price changed — now ${line.unitPrice.formatted}`;
-    case 'REDUCED_STOCK':
-      return `Only ${String(line.availableQuantity)} left — ${String(line.effectiveQuantity)} will be ordered`;
-    case 'OUT_OF_STOCK':
-      return 'Out of stock — remove it to continue';
-    case 'UNAVAILABLE':
-      return 'No longer available — remove it to continue';
-  }
 }
 
 function CartRow({

@@ -1,14 +1,13 @@
 import { createClient } from '@/lib/supabase'
 import { logger } from '@/lib/logger'
 
-export interface AuditLogEntry {
+export interface AuditLogInsert {
   adminId: string
   action: string
   entityType: string
   entityId: string
   changes?: unknown | null
   ipAddress?: string | null
-  userAgent?: string | null
 }
 
 /**
@@ -62,8 +61,7 @@ export async function logAdminAction({
   entityId,
   changes = null,
   ipAddress = null,
-  userAgent = null,
-}: AuditLogEntry) {
+}: AuditLogInsert) {
   if (!UUID.test(adminId)) {
     if (!brokenTrailReported) {
       brokenTrailReported = true
@@ -72,7 +70,9 @@ export async function logAdminAction({
           '(Mongo ObjectId) and admin_audit_logs.admin_id has a foreign key to Supabase ' +
           'profiles.id. Every write would violate it. Order lifecycle actions are unaffected — ' +
           'the API records their actor on the order itself. Replacing this trail is Phase 7.',
-        { action, entityType },
+        // Attributable: the acting admin's id is in the log even though
+        // the trail itself cannot hold it (F-AD-01).
+        { action, entityType, adminId },
       )
     }
 
@@ -82,14 +82,23 @@ export async function logAdminAction({
   const supabase = await createClient()
 
   try {
-    await (supabase as any).from('admin_audit_logs').insert({
+    // `changes` is `unknown` at this boundary (callers pass zod-parsed
+    // objects, plain objects, or null), while the generated `Insert`
+    // type wants `Json`. The round-trip is the honest conversion: it
+    // drops `undefined`-valued keys and keeps only real JSON data, so
+    // what is stored is exactly what the column can hold.
+    await supabase.from('admin_audit_logs').insert({
       admin_id: adminId,
       action,
       entity_type: entityType,
       entity_id: entityId,
-      changes,
+      changes: changes === null || changes === undefined ? null : JSON.parse(JSON.stringify(changes)),
       ip_address: ipAddress,
-      user_agent: userAgent,
+      // No `user_agent`: the `admin_audit_logs` table has no such column
+      // (see the generated `Insert` type) — the old payload sent a key
+      // the table cannot hold, hidden by the `(supabase as any)` cast.
+      // The insert never runs today anyway: the UUID guard above returns
+      // early for Mongo-ObjectId admins.
       created_at: new Date().toISOString(),
     })
   } catch (e) {

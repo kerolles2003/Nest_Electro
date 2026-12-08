@@ -3,8 +3,9 @@
 import { TableScroll } from '@/components/ui/admin';
 
 
-import { useState, useTransition, useEffect, useRef } from 'react';
+import { useState, useTransition } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useDebouncedQueryParam } from '@/hooks/use-debounced-query-param';
 import Link from 'next/link';
 import { Pagination } from '@nest/ui';
 import { InventoryAdjustDialog } from './InventoryAdjustDialog';
@@ -84,40 +85,17 @@ export function InventoryTable({
   const [isPending, startTransition] = useTransition();
   const [adjusting, setAdjusting] = useState<StockLevel | null>(null);
   const [viewingHistory, setViewingHistory] = useState<StockLevel | null>(null);
-  const [searchInput, setSearchInput] = useState(searchParams.get('search') ?? '');
-  const searchDebounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const {
+    input: searchInput,
+    setInput: setSearchInput,
+    value: search,
+    updateQueryParam,
+  } = useDebouncedQueryParam({ basePath: '/inventory', startTransition });
 
-  const search = searchParams.get('search') ?? '';
   const categoryId = searchParams.get('category') ?? '';
   const stockFilter = searchParams.get('stock') ?? '';
   const includeInactive = searchParams.get('inactive') === 'true';
   const hasFilters = search !== '' || categoryId !== '' || stockFilter !== '' || includeInactive;
-
-  useEffect(() => {
-    if (searchInput === search) return;
-    clearTimeout(searchDebounceRef.current);
-    searchDebounceRef.current = setTimeout(() => {
-      const params = new URLSearchParams(searchParams.toString());
-      if (searchInput !== '') params.set('search', searchInput);
-      else params.delete('search');
-      params.set('page', '1');
-      startTransition(() => {
-        router.push(`/inventory?${params.toString()}`);
-      });
-    }, 350);
-
-    return () => clearTimeout(searchDebounceRef.current);
-  }, [searchInput, search, router, searchParams]);
-
-  const updateQueryParam = (key: string, value: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (value !== '') params.set(key, value);
-    else params.delete(key);
-    if (key !== 'page') params.set('page', '1');
-    startTransition(() => {
-      router.push(`/inventory?${params.toString()}`);
-    });
-  };
 
   const handlePageChange = (page: number) => {
     const params = new URLSearchParams(searchParams.toString());

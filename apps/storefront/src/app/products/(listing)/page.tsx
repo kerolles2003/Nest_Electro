@@ -7,7 +7,6 @@ import { FilterSidebar } from "@/components/FilterSidebar"
 import { MobileFilterToggle } from "@/components/MobileFilterToggle"
 import Link from "next/link"
 
-export const dynamic = "force-dynamic"
 
 /**
  * The discovery page, on the API.
@@ -51,6 +50,16 @@ const FEATURED_SORT = 'featured'
 
 const API_SORTS = new Set(['relevance', 'newest', 'price_asc', 'price_desc', 'rating', 'name_asc'])
 
+/**
+ * A real type guard, not the `as ProductQuery['sort']` cast this replaced.
+ * `Set.has` does not narrow, so the old cast let `undefined` through into
+ * a property `exactOptionalPropertyTypes` refuses — the sort fell back to
+ * `'newest'` at runtime while the type claimed it was a valid sort.
+ */
+function isApiSort(value: string | undefined): value is NonNullable<ProductQuery['sort']> {
+  return value !== undefined && API_SORTS.has(value)
+}
+
 function buildUrl(
   base: Record<string, string | number | boolean | null | undefined>,
   overrides: Record<string, string | number | null | undefined>
@@ -66,19 +75,14 @@ function buildUrl(
   return `/products${qs ? `?${qs}` : ""}`
 }
 
-function buildUrlExcluding(
-  base: Record<string, string | number | boolean | null | undefined>,
-  excludeKeys: string[]
-) {
-  const params = new URLSearchParams()
-  for (const [key, value] of Object.entries(base)) {
-    if (!excludeKeys.includes(key) && value != null && value !== "" && value !== false) {
-      params.set(key, String(value))
-    }
-  }
-  const qs = params.toString()
-  return `/products${qs ? `?${qs}` : ""}`
-}
+/*
+ * There used to be a second builder, `buildUrlExcluding(base, keys)`, for the
+ * active-filter remove links. It is gone: `buildUrl` already drops any key
+ * whose override is `undefined` (the merged value is `undefined`, and the
+ * loop skips nullish values), so removing a filter is one override —
+ * `buildUrl(currentParams, { category: undefined })` — and the two builders
+ * can no longer drift apart.
+ */
 
 const sortOptions = [
   { value: "newest", label: "Newest" },
@@ -113,9 +117,7 @@ export default async function ProductsPage(
     ...(wantsFeatured ? { featured: true } : {}),
     // An unrecognised `?sort=` in the URL would be a 400 UNSUPPORTED_SORT, and
     // a hand-edited address bar should not produce an error page.
-    sort: (API_SORTS.has(parsedParams.sort)
-      ? parsedParams.sort
-      : 'newest') as ProductQuery['sort'],
+    sort: isApiSort(parsedParams.sort) ? parsedParams.sort : 'newest',
   }
 
   const [categoryList, brandList, result] = await Promise.all([
@@ -141,18 +143,18 @@ export default async function ProductsPage(
   const activeFilters: { key: string; label: string; removeUrl: string }[] = []
   if (parsedParams.category) {
     const cat = categories.find(c => c.slug === parsedParams.category)
-    activeFilters.push({ key: "category", label: cat?.name_en || parsedParams.category, removeUrl: buildUrlExcluding(currentParams, ["category"]) })
+    activeFilters.push({ key: "category", label: cat?.name_en || parsedParams.category, removeUrl: buildUrl(currentParams, { category: undefined }) })
   }
   if (parsedParams.brand) {
     const brand = brands.find(b => b.slug === parsedParams.brand)
-    activeFilters.push({ key: "brand", label: brand?.name_en || parsedParams.brand, removeUrl: buildUrlExcluding(currentParams, ["brand"]) })
+    activeFilters.push({ key: "brand", label: brand?.name_en || parsedParams.brand, removeUrl: buildUrl(currentParams, { brand: undefined }) })
   }
   if (parsedParams.min_price || parsedParams.max_price) {
     const label = [parsedParams.min_price ? `EGP ${parsedParams.min_price}` : "", parsedParams.max_price ? `EGP ${parsedParams.max_price}` : ""].filter(Boolean).join(" – ")
-    activeFilters.push({ key: "price", label, removeUrl: buildUrlExcluding(currentParams, ["min_price", "max_price"]) })
+    activeFilters.push({ key: "price", label, removeUrl: buildUrl(currentParams, { min_price: undefined, max_price: undefined }) })
   }
   if (parsedParams.in_stock) {
-    activeFilters.push({ key: "in_stock", label: "In Stock", removeUrl: buildUrlExcluding(currentParams, ["in_stock"]) })
+    activeFilters.push({ key: "in_stock", label: "In Stock", removeUrl: buildUrl(currentParams, { in_stock: undefined }) })
   }
 
   const totalPages = result.meta.totalPages || 1

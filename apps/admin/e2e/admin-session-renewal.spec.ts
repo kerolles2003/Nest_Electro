@@ -174,6 +174,21 @@ test.describe('a session that cannot be renewed', () => {
 
     await page.goto(route('/orders'));
 
+    /*
+     * Wait for the chain to FINISH before reading the jar.
+     *
+     * The deletion happens in the renewal route, and the browser only reaches
+     * it after the client-side redirect: the dashboard shell streams first
+     * (the `Suspense` boundary around `{children}`), so `requireAdmin`'s
+     * redirect to `/session/renew` is delivered as a flight instruction and
+     * the renewal round trip runs after `goto` has already resolved on the
+     * shell's `load` event. Reading the cookie immediately after `goto`
+     * therefore always sees the dead value still in place — the assertion
+     * was racing the redirect, not observing a session that was never
+     * cleared. The sibling test waits for this URL for the same reason.
+     */
+    await expect(page).toHaveURL(/\/admin\/login$/);
+
     // Keeping the cookies would make every later navigation repeat the whole
     // failed round trip, and would leave the navigation guard letting somebody
     // through on the strength of a credential nothing can use.

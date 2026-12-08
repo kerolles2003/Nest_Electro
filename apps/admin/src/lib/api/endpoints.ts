@@ -21,14 +21,13 @@ import type {
   CreateProductBody,
   DashboardWindowKey,
   Envelope,
+  HardDeleteResult,
   InventoryEvent,
   OrderQueueStats,
   OrderStatus,
-  HardDeleteResult,
   MediaAsset,
   OrderSummary,
   PagedEnvelope,
-  ReconciliationReport,
   SessionTokens,
   StockLevel,
   UpdateBrandBody,
@@ -309,10 +308,6 @@ export function listCustomers(
   return apiFetch(`/admin/customers${suffix === '' ? '' : `?${suffix}`}`);
 }
 
-export function getCustomer(id: string): Promise<Envelope<AdminCustomerSummary>> {
-  return apiFetch(`/admin/customers/${id}`);
-}
-
 // --- audit trail ------------------------------------------------------------
 
 /**
@@ -495,6 +490,11 @@ export function restoreProduct(id: string): Promise<Envelope<AdminProduct>> {
 /**
  * Permanent. SUPER_ADMIN only, refused for a product any order refers to, and
  * it destroys the images nothing else is showing.
+ *
+ * Restored by the verification pass (2026-11-28): the previous mission deleted
+ * this as dead code, but it was the console's only permanent-delete path —
+ * reachable, just unwired to a button. No UI calls it yet; that is a product
+ * decision, not a reason to remove the path.
  */
 export function hardDeleteProduct(id: string): Promise<Envelope<HardDeleteResult>> {
   return apiFetch(`/admin/catalog/products/${id}/permanent`, { method: 'DELETE' });
@@ -569,13 +569,6 @@ export function uploadMedia(form: FormData): Promise<Envelope<MediaAsset>> {
   return apiUpload('/admin/media', form);
 }
 
-/** Destroys an asset — refused with a 409 while anything still references it. */
-export function destroyMedia(publicId: string): Promise<void> {
-  const query = new URLSearchParams({ publicId });
-
-  return apiFetch(`/admin/media?${query.toString()}`, { method: 'DELETE' });
-}
-
 // --- inventory --------------------------------------------------------------
 
 export interface StockLevelParams {
@@ -646,19 +639,10 @@ export function adjustStock(
   return apiFetch(`/admin/inventory/${productId}/adjust`, { method: 'POST', body });
 }
 
-/** Does `Σ quantityDelta` still equal `stock.onHand` for every product? */
-export function inventoryReconciliation(): Promise<Envelope<ReconciliationReport>> {
-  return apiFetch('/admin/inventory/reconciliation');
-}
-
 // --- shipping rates ---------------------------------------------------------
 
 export function listShippingRates(): Promise<Envelope<AdminShippingRate[]>> {
   return apiFetch('/admin/shipping-rates');
-}
-
-export function getShippingRate(governorate: string): Promise<Envelope<AdminShippingRate>> {
-  return apiFetch(`/admin/shipping-rates/${governorate}`);
 }
 
 export function updateShippingRate(

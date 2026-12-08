@@ -4,7 +4,9 @@ import { refresh, revalidatePath } from 'next/cache';
 import { tryApi } from '@/lib/api/client';
 import * as api from '@/lib/api/endpoints';
 import { operatorMessage } from '@/lib/api/errors';
+import { fieldErrorsFrom, orNull } from '@/lib/api/action-utils';
 import { requireAdminActor } from '@/lib/api/identity';
+import { checkedBasePrice, toPiastres } from '@/lib/api/number-input';
 import type {
   AdminProduct,
   CreateProductBody,
@@ -57,30 +59,6 @@ export interface ProductActionResult {
 }
 
 /**
- * EGP as a person types it → piastres as the API stores it.
- *
- * `Math.round` rather than truncation: 12.345 typed into a price box is a
- * typo, not an instruction to drop a third of a piastre, and rounding to the
- * nearest minor unit is the behaviour that surprises nobody. A blank field is
- * `null`, which is how a sale is ended and a cost price cleared — distinct from
- * zero, which would be a claim that the thing is free.
- */
-function toPiastres(egp: string | number | null | undefined): number | null {
-  if (egp === null || egp === undefined || egp === '') return null;
-
-  const value = typeof egp === 'number' ? egp : Number.parseFloat(egp);
-
-  return Number.isFinite(value) ? Math.round(value * 100) : null;
-}
-
-/** A trimmed string, or `null` — never the empty string, which the API reads as a value. */
-function orNull(value: string | null | undefined): string | null {
-  const trimmed = value?.trim() ?? '';
-
-  return trimmed === '' ? null : trimmed;
-}
-
-/**
  * The form's shape. Deliberately NOT the API's.
  *
  * The form speaks in pounds and flat strings because that is what the inputs
@@ -115,13 +93,13 @@ export interface ProductFormInput {
    * Optimistic-locking token (A06): the `updatedAt` of the product as the
    * form loaded it. Sent on update only; the API refuses with
    * CONCURRENT_MODIFICATION when the product moved in the meantime.
+   * `| undefined` is explicit: a new product has no `updatedAt` yet, and
+   * `initialInput` passes the possibly-absent value straight through.
    */
-  expectedUpdatedAt?: string;
+  expectedUpdatedAt?: string | undefined;
 }
 
-function toWriteBody(input: ProductFormInput): Omit<CreateProductBody, 'sku'> {
-  const basePrice = toPiastres(input.basePrice) ?? 0;
-
+function toWriteBody(input: ProductFormInput, basePrice: number): Omit<CreateProductBody, 'sku'> {
   const length = Number.parseInt(input.length, 10);
   const width = Number.parseInt(input.width, 10);
   const height = Number.parseInt(input.height, 10);
@@ -173,25 +151,6 @@ function toWriteBody(input: ProductFormInput): Omit<CreateProductBody, 'sku'> {
 }
 
 /**
- * Turns the API's `details[]` into per-field messages the form can mark inputs
- * with, so an operator is told WHICH box is wrong rather than reading a
- * sentence at the top of a long form and hunting for it.
- */
-function fieldErrorsFrom(error: {
-  readonly details?: readonly { readonly field?: string | null; readonly message: string }[];
-}): Record<string, string> {
-  const errors: Record<string, string> = {};
-
-  for (const detail of error.details ?? []) {
-    const field = detail.field ?? '';
-
-    if (field !== '' && errors[field] === undefined) errors[field] = detail.message;
-  }
-
-  return errors;
-}
-
-/**
  * ROUTE paths, not URLs.
  *
  * `revalidatePath` takes the route file structure, so `basePath` is not part of
@@ -225,8 +184,11 @@ function revalidateCatalogue(productId?: string): void {
 export async function createProductAction(input: ProductFormInput): Promise<ProductActionResult> {
   await requireAdminActor();
 
+  const basePrice = checkedBasePrice(input.basePrice);
+  if (typeof basePrice !== 'number') return basePrice;
+
   const res = await tryApi(() =>
-    api.createProduct({ sku: input.sku.trim().toUpperCase(), ...toWriteBody(input) }),
+    api.createProduct({ sku: input.sku.trim().toUpperCase(), ...toWriteBody(input, basePrice) }),
   );
 
   if (!res.ok) {
@@ -248,8 +210,11 @@ export async function updateProductAction(
 ): Promise<ProductActionResult> {
   await requireAdminActor();
 
+  const basePrice = checkedBasePrice(input.basePrice);
+  if (typeof basePrice !== 'number') return basePrice;
+
   const body: UpdateProductBody = {
-    ...toWriteBody(input),
+    ...toWriteBody(input, basePrice),
     ...(input.expectedUpdatedAt !== undefined
       ? { expectedUpdatedAt: input.expectedUpdatedAt }
       : {}),
@@ -332,6 +297,11 @@ export interface HardDeleteActionResult {
  * `productId` for traceability and reorder, and destroying the document turns
  * that into a dangling id. The refusal names the order count, and soft delete
  * is the answer for that case, which is what soft delete is for.
+ *
+ * Restored by the verification pass (2026-11-28): the previous mission deleted
+ * this as dead code, but no UI called it only because no button wires it yet.
+ * The API endpoint still exists and the capability is the console's only
+ * permanent-delete path, so the action is restored unwired rather than lost.
  */
 export async function hardDeleteProductAction(id: string): Promise<HardDeleteActionResult> {
   await requireAdminActor();

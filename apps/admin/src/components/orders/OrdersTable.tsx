@@ -143,8 +143,10 @@ export default function OrdersTable({
                   A count the API did not answer shows an em dash, not 0.
                   "0 orders awaiting confirmation" is a statement of fact and
                   the console must not make it because a request failed.
+                  `undefined` (a status the map has no entry for) is the same
+                  as `null` here — unanswered, not zero.
                 */}
-                {count === null ? '—' : count.toLocaleString('en-GB')}
+                {count == null ? '—' : count.toLocaleString('en-GB')}
               </p>
             </button>
           );

@@ -23,6 +23,9 @@ import { readAdminIdentity } from "@/lib/api/identity";
  */
 import "@/components/ui/refresh-button";
 
+import { Suspense } from "react";
+import { LoadingState } from "@/components/ui/admin";
+
 /**
  * The console shell.
  *
@@ -71,7 +74,42 @@ export default async function DashboardLayout({
       <div className="admin-workspace">
         <AdminHeader identity={identity} />
         <main id="admin-main" className="admin-main" tabIndex={-1}>
-          {children}
+          {/*
+           * The loading UI lives HERE, not in `loading.tsx` files (F-AD-11).
+           *
+           * The console used to have three `loading.tsx` boundaries
+           * (`(dashboard)`, `orders`, `products`). Each one became its own
+           * chunk, and the server renderer emits those chunks' `<script>`
+           * tags through React's preinit path — which, in Next 16.2.4,
+           * emits them WITHOUT the request nonce. Under the console's
+           * `script-src 'self' 'nonce-…' 'strict-dynamic'` policy the
+           * browser refuses them, so every dashboard navigation logged a
+           * CSP violation and the admin e2e suite failed 21 tests on it.
+           * Neither a static import of the boundaries into the shell nor
+           * rendering them there moves their tags into the nonce-bearing
+           * script set (both were tried and measured: the tags stayed
+           * nonce-less), and `__webpack_nonce__` does not apply — Next 16
+           * builds and serves with Turbopack, whose browser runtime has
+           * no nonce hook of any kind. So the route-level files are gone.
+           *
+           * This `Suspense` boundary is the replacement, and it costs no
+           * chunk at all: `LoadingState` already ships in the shell's
+           * shared chunk (every dashboard page renders it via
+           * `PageHeader`), so no new script is ever loaded for it. While
+           * a page segment streams in — on first load and on
+           * client-side navigation — the skeleton shows, exactly as the
+           * old boundaries showed it, with one generic title instead of
+           * three per-route ones.
+           *
+           * Do NOT re-add a `loading.tsx` under this route group: it
+           * re-creates the nonce-less chunk and the 21 failures with it.
+           * The `dashboard-loading-fallback.spec` pins both halves — no
+           * `loading.tsx` files under `apps/admin/src/app`, and this
+           * fallback rendering its skeleton.
+           */}
+          <Suspense fallback={<LoadingState title="Loading the console" />}>
+            {children}
+          </Suspense>
         </main>
       </div>
     </div>

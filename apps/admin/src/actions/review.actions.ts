@@ -7,9 +7,15 @@ import { logger } from '@/lib/logger'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
+import { ModerationStatus } from '@nest/types'
+
 const reviewStatusSchema = z.object({
   reviewId: z.string().uuid(),
-  status: z.enum(['pending', 'approved', 'rejected']),
+  // Derived from the shared `ModerationStatus`, not re-declared: the values
+  // are the same lowercase strings today, and a local copy would let the
+  // two drift (a fourth status accepted here and rejected by the table's
+  // readers, or the reverse).
+  status: z.enum([ModerationStatus.PENDING, ModerationStatus.APPROVED, ModerationStatus.REJECTED]),
 })
 
 export async function updateReviewStatusAction(formData: FormData) {
@@ -24,17 +30,17 @@ export async function updateReviewStatusAction(formData: FormData) {
   const parsed = reviewStatusSchema.safeParse(raw)
   if (!parsed.success) {
     const messages = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join(', ')
-    return { success: false, error: messages }
+    return { ok: false, error: messages }
   }
 
   try {
-    const { error } = await (supabase as any)
+    const { error } = await supabase
       .from('reviews')
       .update({ moderation_status: parsed.data.status })
       .eq('id', parsed.data.reviewId)
 
     if (error) {
-      return { success: false, error: error.message }
+      return { ok: false, error: error.message }
     }
 
     await logAdminAction({
@@ -45,12 +51,12 @@ export async function updateReviewStatusAction(formData: FormData) {
       changes: { moderation_status: parsed.data.status },
     })
 
-    revalidatePath('/admin/reviews')
+    revalidatePath('/reviews')
     logger.info(`Review ${parsed.data.status}: id=${parsed.data.reviewId} by=${admin.id}`)
-    return { success: true }
+    return { ok: true }
   } catch (e) {
     logger.error('updateReviewStatusAction failed', e)
-    return { success: false, error: 'Internal server error' }
+    return { ok: false, error: 'Internal server error' }
   }
 }
 
@@ -59,13 +65,13 @@ export async function deleteReviewAction(reviewId: string) {
   const supabase = await createClient()
 
   try {
-    const { error } = await (supabase as any)
+    const { error } = await supabase
       .from('reviews')
       .delete()
       .eq('id', reviewId)
 
     if (error) {
-      return { success: false, error: error.message }
+      return { ok: false, error: error.message }
     }
 
     await logAdminAction({
@@ -75,11 +81,11 @@ export async function deleteReviewAction(reviewId: string) {
       entityId: reviewId,
     })
 
-    revalidatePath('/admin/reviews')
+    revalidatePath('/reviews')
     logger.info(`Review deleted: id=${reviewId} by=${admin.id}`)
-    return { success: true }
+    return { ok: true }
   } catch (e) {
     logger.error('deleteReviewAction failed', e)
-    return { success: false, error: 'Internal server error' }
+    return { ok: false, error: 'Internal server error' }
   }
 }

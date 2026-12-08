@@ -114,12 +114,15 @@ interface Allowance {
 const ALLOWED: readonly Allowance[] = [
   {
     file: 'apps/admin/src/components/products/ProductTable.tsx',
-    snippet: '})} EGP`',
+    snippet: '${formatMoneyMinor(minor)} EGP`',
     why:
       'The admin product DTO returns pricing as raw integers ON PURPOSE — an editor round-trips ' +
       'the value it posts back, and passing it through a display format and back is where a ' +
       'separator or a rounding rule gets to change the number. So this screen is the one place ' +
-      'that must format money itself. It divides by 100 exactly once, in one helper.',
+      'that must format money itself. It formats through the shared `formatMoneyMinor` ' +
+      '(`@nest/types`, F-SH-05): divide by 100 exactly once, fractions only when there are any — ' +
+      'the same rule the storefront uses, and the fix for the old `Math.round` bug that rendered ' +
+      '149.99 as "150".',
   },
   {
     file: 'apps/admin/src/components/coupons/CouponsTable.tsx',
@@ -174,31 +177,24 @@ const ALLOWED: readonly Allowance[] = [
       'customer typed is correct.',
   },
   {
+    file: 'apps/admin/src/lib/customers.ts',
+    snippet: '${formatMoneyMinor(c.totalSpent)} EGP`',
+    why:
+      'The customers screen formats the "Total spent" column at the display ' +
+      'edge (F-01): the API sends `totalSpent` in minor units and no ' +
+      '`formattedTotalSpent`, so the mapper formats through the shared ' +
+      '`formatMoneyMinor` — the same rule as the ProductTable allowance ' +
+      'above, and the fix for the old `Math.round` bug.',
+  },
+  {
     file: 'apps/storefront/src/actions/cart-view.actions.ts',
-    snippet: "formatted: '0.00 EGP'",
+    snippet: "currency: 'EGP', formatted: formatMoneyMinor(0)",
     why:
-      'Constructing an empty `Money` for an empty cart. The literal IS the `formatted` field ' +
-      'this rule exists to promote, not a hand-formatted amount.',
-  },
-  {
-    file: 'apps/storefront/src/app/products/[slug]/page.tsx',
-    snippet: '{formatPrice(product.salePrice)} <span className="text-xl font-bold">EGP</span>',
-    why:
-      'Arithmetically correct — the view model divides by 100 — but it re-derives what ' +
-      '`Money.formatted` already says, and its `formatPrice` is `Math.round`, so 149.99 EGP ' +
-      'renders as "150 EGP". REPORTED, NOT FIXED: this file has uncommitted work in it that ' +
-      'this session was asked not to touch. It is named here so the exemption is a to-do with ' +
-      'an owner rather than a permanent blessing.',
-  },
-  {
-    file: 'apps/storefront/src/app/products/[slug]/page.tsx',
-    snippet: '{formatPrice(product.basePrice)} EGP',
-    why: 'Same file, same rounding defect, same reason for being reported rather than fixed.',
-  },
-  {
-    file: 'apps/storefront/src/app/products/[slug]/page.tsx',
-    snippet: '{formatPrice(product.basePrice)} <span className="text-xl font-bold">EGP</span>',
-    why: 'Same file, same rounding defect, same reason for being reported rather than fixed.',
+      'Constructing an empty `Money` for an empty cart. The `currency` field ' +
+      'is the `Money` type\'s currency code (the API\'s shape), and the ' +
+      '`formatted` value comes from the shared `formatMoneyMinor`, not from ' +
+      'hand formatting — this replaces the old `formatted: \'0.00 EGP\'` ' +
+      'literal (SF-F-09), whose allowance is removed with it.',
   },
   {
     file: 'apps/admin/src/components/settings/ShippingRatesTable.tsx',
@@ -221,7 +217,23 @@ function sourceFiles(root: string): string[] {
       const path = join(directory, entry.name);
 
       if (entry.isDirectory()) {
-        if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
+        /*
+         * Test files assert formatted output and construct `Money` fixtures;
+         * they never render to a user, so they are outside this guard's
+         * purpose ("money reaches a TEMPLATE formatted"). The guard scans
+         * production render paths. Without this, every frontend money test
+         * would need an allowance for its own expectations — and the
+         * stale-allowance check would fail on innocent test rewordings.
+         * The canary below still proves detection: it writes into `src/`
+         * directly, not under `__tests__`.
+         */
+        if (
+          entry.name === 'node_modules' ||
+          entry.name.startsWith('.') ||
+          entry.name === '__tests__' ||
+          entry.name === 'test-support'
+        )
+          continue;
         walk(path);
         continue;
       }

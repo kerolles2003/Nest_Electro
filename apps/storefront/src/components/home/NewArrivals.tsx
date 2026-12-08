@@ -1,8 +1,5 @@
-'use client';
-
-import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
-import { ProductCard, ProductListSkeleton } from '@/components/ProductCard';
+import { ProductCard } from '@/components/ProductCard';
+import { SectionHeading } from '@/components/home/SectionHeading';
 import type { ProductCardDTO } from '@nest/types';
 
 interface NewArrivalsProps {
@@ -15,16 +12,12 @@ export function NewArrivals({ products }: NewArrivalsProps) {
   return (
     <section className="border-y border-[var(--color-border)] bg-surface-low">
       <div className="container-nest section-gap">
-        <div className="section-heading animate-impeccable-reveal">
-          <div>
-            <p className="section-kicker">Recently Restocked</p>
-            <h2 className="section-title">New arrivals</h2>
-          </div>
-          <Link href="/products?sort=newest" className="section-link group/btn">
-            View All
-            <ArrowRight className="h-4 w-4 transition-transform group-hover/btn:translate-x-1" />
-          </Link>
-        </div>
+        <SectionHeading
+          kicker="Recently Restocked"
+          title="New arrivals"
+          href="/products?sort=newest"
+          linkLabel="View All"
+        />
 
         <div className="grid gap-x-8 gap-y-2 md:grid-cols-2">
           {products.slice(0, 8).map((product, index) => (
@@ -56,20 +49,3 @@ export function NewArrivals({ products }: NewArrivalsProps) {
   );
 }
 
-export function NewArrivalsSkeleton() {
-  return (
-    <section className="border-y border-[var(--color-border)] bg-surface-low">
-      <div className="container-nest section-gap">
-        <div className="flex justify-between items-center mb-5">
-          <div className="h-6 w-32 bg-[var(--color-border)] animate-pulse rounded" />
-          <div className="h-4 w-16 bg-[var(--color-border)] animate-pulse rounded" />
-        </div>
-        <div className="grid gap-x-8 gap-y-2 md:grid-cols-2 [&>*]:min-w-0">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <ProductListSkeleton key={i} />
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}

@@ -13,12 +13,12 @@ import type {
   CheckoutQuote,
   Envelope,
   FacetedPagedEnvelope,
+  ManualPaymentInstructions,
   Order,
   OrderSummary,
   PagedEnvelope,
   ProductDetail,
   ProductListItem,
-  ProductSuggestion,
   SessionTokens,
 } from './types';
 
@@ -223,18 +223,6 @@ export function getRelatedProducts(slug: string): Promise<Envelope<ProductListIt
   });
 }
 
-/**
- * Autocomplete: up to 8 lightweight results, anchored PREFIX match on name and
- * SKU. Makers search by part number, so SKU is matched first-class.
- *
- * Deliberately NOT revalidated for as long as the rest: a search-as-you-type
- * box that lags a rename by a minute is fine; one that lags it by an hour looks
- * broken.
- */
-export function suggestProducts(q: string): Promise<Envelope<ProductSuggestion[]>> {
-  return apiFetch(`/products/suggest${toQueryString({ q })}`, { auth: false, revalidate: 30 });
-}
-
 // --- categories and brands --------------------------------------------------
 
 /** Flat, every active category. Use `getCategoryTree` for navigation. */
@@ -406,14 +394,6 @@ export function placeOrder(input: {
     body,
     headers: { 'Idempotency-Key': input.idempotencyKey },
   });
-}
-
-/** Manual payment availability + transfer instructions (D01/D03/D16). */
-export interface ManualPaymentInstructions {
-  availableMethods: ('COD' | 'WALLET' | 'INSTAPAY')[];
-  walletNumber: string | null;
-  instapayAddress: string | null;
-  whatsappNumber: string | null;
 }
 
 export function getPaymentMethods(): Promise<Envelope<ManualPaymentInstructions>> {

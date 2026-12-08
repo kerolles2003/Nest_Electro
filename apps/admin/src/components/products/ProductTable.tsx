@@ -4,11 +4,13 @@ import { TableScroll } from '@/components/ui/admin';
 import { AdminDialog } from '@/components/ui/admin-dialog';
 
 
-import { useState, useTransition, useEffect, useRef } from 'react';
+import { useState, useTransition } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useDebouncedQueryParam } from '@/hooks/use-debounced-query-param';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Pagination, useToast } from '@nest/ui';
+import { formatMoneyMinor } from '@nest/types';
 import {
   publishProductAction,
   unpublishProductAction,
@@ -69,12 +71,9 @@ const SORT_LABELS: Record<AdminProductSort, string> = {
   stock_asc: 'Stock low to high',
 };
 
-/** Minor units → the string a person reads. Divided at the boundary, never before. */
+/** Minor units → the string a person reads. Shared (@nest/types); whole-pound prices render without decimals, matching the storefront. */
 function money(minor: number): string {
-  return `${(minor / 100).toLocaleString('en-EG', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })} EGP`;
+  return `${formatMoneyMinor(minor)} EGP`;
 }
 
 export function ProductTable({
@@ -92,41 +91,25 @@ export function ProductTable({
   const [isPending, startTransition] = useTransition();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<AdminProduct | null>(null);
-  const [searchInput, setSearchInput] = useState(searchParams.get('q') ?? '');
-  const searchDebounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const {
+    input: searchInput,
+    setInput: setSearchInput,
+    value: q,
+    updateQueryParam,
+  } = useDebouncedQueryParam({ param: 'q', basePath: '/products', startTransition });
 
-  const q = searchParams.get('q') ?? '';
   const state = searchParams.get('state') ?? '';
   const categoryId = searchParams.get('category') ?? '';
   const brandId = searchParams.get('brand') ?? '';
-  const sort = (searchParams.get('sort') ?? 'updated') as AdminProductSort;
+  // The page guards the same value before fetching; the table re-reads the
+  // raw param for the `<select>`, so it guards it too — an invalid
+  // `?sort=banana` used to reach the select as its value while the page
+  // fetched with the fallback, showing a sort the list was not in.
+  const rawSort = searchParams.get('sort') ?? 'updated';
+  const sort: AdminProductSort = (PRODUCT_SORTS as readonly string[]).includes(rawSort)
+    ? (rawSort as AdminProductSort)
+    : 'updated';
   const hasFilters = q !== '' || state !== '' || categoryId !== '' || brandId !== '';
-
-  useEffect(() => {
-    if (searchInput === q) return;
-    clearTimeout(searchDebounceRef.current);
-    searchDebounceRef.current = setTimeout(() => {
-      const params = new URLSearchParams(searchParams.toString());
-      if (searchInput !== '') params.set('q', searchInput);
-      else params.delete('q');
-      params.set('page', '1');
-      startTransition(() => {
-        router.push(`/products?${params.toString()}`);
-      });
-    }, 350);
-
-    return () => clearTimeout(searchDebounceRef.current);
-  }, [searchInput, q, router, searchParams]);
-
-  const updateQueryParam = (key: string, value: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (value !== '') params.set(key, value);
-    else params.delete(key);
-    if (key !== 'page') params.set('page', '1');
-    startTransition(() => {
-      router.push(`/products?${params.toString()}`);
-    });
-  };
 
   const run = async (
     product: AdminProduct,

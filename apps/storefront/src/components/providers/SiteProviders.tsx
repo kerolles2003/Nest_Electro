@@ -1,5 +1,7 @@
 'use client';
 
+import type { Cart, Viewer } from '@/lib/api/types';
+
 import { createContext, useContext, type ReactNode } from 'react';
 import { CartProvider } from '@/components/cart/CartProvider';
 
@@ -18,16 +20,10 @@ import { CartProvider } from '@/components/cart/CartProvider';
  * profile row. Three consequences, all now gone: every page paid a round trip
  * before it could draw the header, the header flickered from "Login" to a name,
  * and the browser held a credential.
+ *
+ * `Viewer` lives in `@/lib/api/types` (next to `AuthUser`); this file only
+ * provides it through context.
  */
-
-export interface Viewer {
-  readonly id: string;
-  readonly email: string;
-  readonly fullName: string;
-  readonly role: 'CUSTOMER' | 'ADMIN' | 'SUPER_ADMIN';
-  /** Up to two letters for the avatar. Derived server-side so it cannot differ per render. */
-  readonly initials: string;
-}
 
 const ViewerContext = createContext<Viewer | null>(null);
 
@@ -44,14 +40,22 @@ export function useViewer(): Viewer | null {
 
 export function SiteProviders({
   viewer,
+  initialCart,
   children,
 }: {
   viewer: Viewer | null;
+  /**
+   * The cart the server already read (see the root layout). A signed-in
+   * customer's account cart, or the empty cart for a visitor — the browser's
+   * basket is priced client-side after hydration. `null` means the read
+   * failed and the provider re-reads, as it always did.
+   */
+  initialCart?: Cart | null;
   children: ReactNode;
 }) {
   return (
     <ViewerContext.Provider value={viewer}>
-      <CartProvider signedIn={viewer !== null}>{children}</CartProvider>
+      <CartProvider signedIn={viewer !== null} initialCart={initialCart ?? null}>{children}</CartProvider>
     </ViewerContext.Provider>
   );
 }

@@ -4,6 +4,8 @@ import { refresh, revalidatePath } from 'next/cache';
 import { tryApi } from '@/lib/api/client';
 import * as api from '@/lib/api/endpoints';
 import { operatorMessage } from '@/lib/api/errors';
+import { fieldErrorsFrom, orNull } from '@/lib/api/action-utils';
+import { checkedSortOrder } from '@/lib/api/number-input';
 import { requireAdminActor } from '@/lib/api/identity';
 import type { AdminBrand, AdminCategory } from '@/lib/api/types';
 
@@ -69,26 +71,6 @@ export interface BrandInput {
   isActive: boolean;
 }
 
-function orNull(value: string | null | undefined): string | null {
-  const trimmed = value?.trim() ?? '';
-
-  return trimmed === '' ? null : trimmed;
-}
-
-function fieldErrorsFrom(error: {
-  readonly details?: readonly { readonly field?: string | null; readonly message: string }[];
-}): Record<string, string> {
-  const errors: Record<string, string> = {};
-
-  for (const detail of error.details ?? []) {
-    const field = detail.field ?? '';
-
-    if (field !== '' && errors[field] === undefined) errors[field] = detail.message;
-  }
-
-  return errors;
-}
-
 /**
  * Every screen that shows a category or brand name.
  *
@@ -104,9 +86,7 @@ function revalidateTaxonomy(): void {
   refresh();
 }
 
-function categoryBody(input: CategoryInput) {
-  const sortOrder = Number.parseInt(input.sortOrder, 10);
-
+function categoryBody(input: CategoryInput, sortOrder: number | null) {
   return {
     slug: input.slug.trim(),
     name: { en: input.nameEn.trim(), ar: orNull(input.nameAr) },
@@ -117,7 +97,7 @@ function categoryBody(input: CategoryInput) {
     // '' means "make it a root", which is a real instruction and not an
     // omission — so it maps to an explicit null rather than being dropped.
     parentId: orNull(input.parentId),
-    ...(Number.isFinite(sortOrder) ? { sortOrder } : {}),
+    ...(sortOrder !== null ? { sortOrder } : {}),
     isActive: input.isActive,
   };
 }
@@ -125,7 +105,10 @@ function categoryBody(input: CategoryInput) {
 export async function createCategoryAction(input: CategoryInput): Promise<CategoryActionResult> {
   await requireAdminActor();
 
-  const res = await tryApi(() => api.createCategory(categoryBody(input)));
+  const sortOrder = checkedSortOrder(input.sortOrder);
+  if (typeof sortOrder !== 'number' && sortOrder !== null) return sortOrder;
+
+  const res = await tryApi(() => api.createCategory(categoryBody(input, sortOrder)));
 
   if (!res.ok) {
     return { ok: false, error: operatorMessage(res.error), fieldErrors: fieldErrorsFrom(res.error) };
@@ -142,7 +125,10 @@ export async function updateCategoryAction(
 ): Promise<CategoryActionResult> {
   await requireAdminActor();
 
-  const res = await tryApi(() => api.updateCategory(id, categoryBody(input)));
+  const sortOrder = checkedSortOrder(input.sortOrder);
+  if (typeof sortOrder !== 'number' && sortOrder !== null) return sortOrder;
+
+  const res = await tryApi(() => api.updateCategory(id, categoryBody(input, sortOrder)));
 
   if (!res.ok) {
     return { ok: false, error: operatorMessage(res.error), fieldErrors: fieldErrorsFrom(res.error) };

@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { Heart, Star, ShoppingCart, Loader2 } from "lucide-react"
-import { type ProductCardDTO } from "@nest/types"
+import { type ProductCardDTO, formatMoneyMajor } from "@nest/types"
 import { cn } from "./utils"
 
 export interface ProductCardProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -24,9 +24,12 @@ export interface ProductCardProps extends React.HTMLAttributes<HTMLDivElement> {
   isAddingToCart?: boolean
 }
 
-function formatPrice(price: number) {
-  return Math.round(price).toLocaleString()
-}
+/*
+ * Prices are formatted by the shared `formatMoneyMajor` (@nest/types):
+ * it used to be a local `Math.round`, so 149.99 EGP showed as 150 — a
+ * pound more than the customer would be charged — while the product page
+ * showed 149.99.
+ */
 
 function StarRating({ rating, count }: { rating: number; count: number }) {
   if (!rating && !count) return null
@@ -166,15 +169,15 @@ export function ProductCard({
             {onSale ? (
               <div className="flex items-baseline gap-2">
                 <span className="text-[14px] font-black text-primary">
-                  {formatPrice(product.salePrice!)} EGP
+                   {formatMoneyMajor(product.salePrice!)} EGP
                 </span>
                 <span className="text-[11px] text-foreground-subtle line-through">
-                  {formatPrice(product.basePrice)}
+                   {formatMoneyMajor(product.basePrice)}
                 </span>
               </div>
             ) : (
               <span className="text-[14px] font-black text-foreground">
-                {formatPrice(product.basePrice)} EGP
+                 {formatMoneyMajor(product.basePrice)} EGP
               </span>
             )}
           </div>
@@ -275,15 +278,15 @@ export function ProductCard({
             {onSale ? (
               <>
                 <span className="text-[18px] font-black text-primary leading-none">
-                  {formatPrice(product.salePrice!)} <span className="text-[12px] font-bold">EGP</span>
+                   {formatMoneyMajor(product.salePrice!)} <span className="text-[12px] font-bold">EGP</span>
                 </span>
                 <span className="text-[13px] font-medium text-foreground-subtle line-through leading-none">
-                  {formatPrice(product.basePrice)} EGP
+                   {formatMoneyMajor(product.basePrice)} EGP
                 </span>
               </>
             ) : (
               <span className="text-[18px] font-black text-foreground leading-none">
-                {formatPrice(product.basePrice)} <span className="text-[12px] font-bold">EGP</span>
+                 {formatMoneyMajor(product.basePrice)} <span className="text-[12px] font-bold">EGP</span>
               </span>
             )}
           </div>
